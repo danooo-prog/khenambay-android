@@ -124,7 +124,7 @@
   ];
   const SEED_USERS = [
     ['admin@jayapurakab.go.id', 'admin123', 'admin', 'Yohana Mebri', 'Verifikator DPMPTSP', '', ''],
-    ['markus@jayapurakab.go.id', 'pendata123', 'pendata', 'Markus Yoku', 'Pendata lapangan', '', 'Nimboran'],
+    ['fauzandano6@gmail.com', 'pendata123', 'pendata', 'Markus Yoku', 'Pendata lapangan', '', 'Nimboran'],
     ['selvi@jayapurakab.go.id', 'pendata123', 'pendata', 'Selvi Wally', 'Pendata lapangan', '', 'Depapre'],
     ['investor@demo.id', 'investor123', 'investor', 'Daniel Tanaka', 'PT Samudra Biru Nusantara · Jakarta', '0812-4800-1100', ''],
     ['kenji@demo.id', 'investor123', 'investor', 'Kenji Morita', 'Kyoto Fisheries Co. · Jepang', '+81 75 555 0142', ''],
@@ -143,7 +143,7 @@
 
   async function install() {
     const t = now();
-    DB = { v: 3, seq: 0, users: [], sessions: [], fails: [], tickets: [], resets: [], potensi: [], minat: [], kyc: [], files: [], geo: {}, audit: [] };
+    DB = { v: 4, seq: 0, users: [], sessions: [], fails: [], tickets: [], resets: [], potensi: [], minat: [], kyc: [], files: [], geo: {}, audit: [] };
     for (const [email, pw, role, nama, perusahaan, telepon, distrik] of SEED_USERS) {
       DB.users.push({ id: ++DB.seq, email, password: await pwHash(pw), role, nama, perusahaan, telepon, distrik, created_at: t, totp_secret: null, totp_on: 0, totp_last: 0 });
     }
@@ -176,6 +176,13 @@
     DB.v = 3;
     await save();
   }
+  /** Versi 3 -> 4: email login pendata diganti; kata sandi, Google Authenticator, dan data tetap. */
+  async function upgrade4() {
+    const lama = DB.users.find((u) => u.email === 'markus@jayapurakab.go.id');
+    if (lama && !DB.users.some((u) => u.email === 'fauzandano6@gmail.com')) lama.email = 'fauzandano6@gmail.com';
+    DB.v = 4;
+    await save();
+  }
 
   async function init() {
     let k = await kvGet('kv', 'key');
@@ -183,7 +190,8 @@
     key = k;
     DB = await kvGet('kv', 'db');
     if (DB && DB.v === 2) await upgrade();      // pembaruan aplikasi: akun, kata sandi, dan data yang sudah diisi tetap ada
-    if (!DB || DB.v !== 3) await install();   // versi 3: 22 data potensi nyata (versi 1 berisi data contoh fiktif)
+    if (DB && DB.v === 3) await upgrade4();
+    if (!DB || DB.v !== 4) await install();   // versi 4: 22 data potensi nyata + email pendata baru
   }
   const boot = () => ready || (ready = init());
 

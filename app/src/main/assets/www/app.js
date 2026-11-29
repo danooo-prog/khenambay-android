@@ -964,7 +964,7 @@ function vAdminPC() {
 // Masuk & daftar
 // =====================================================================
 const ROLE_INFO = {
-  pendata: { t: 'Pendata lapangan', d: 'Akun pendata dibuat oleh DPMPTSP. Setelah masuk sekali, aplikasi tetap bisa dipakai tanpa sinyal.', demo: ['markus@jayapurakab.go.id', 'pendata123'] },
+  pendata: { t: 'Pendata lapangan', d: 'Akun pendata dibuat oleh DPMPTSP. Setelah masuk sekali, aplikasi tetap bisa dipakai tanpa sinyal.', demo: ['fauzandano6@gmail.com', 'pendata123'] },
   investor: { t: 'Investor', d: 'Masuk untuk menyimpan peluang, melihat angka keuangan, dan mengajukan minat investasi. Bertanya ke Cenra tetap bisa tanpa akun.', demo: ['investor@demo.id', 'investor123'] },
   admin: { t: 'Admin DPMPTSP', d: 'Khusus petugas verifikasi DPMPTSP Kabupaten Jayapura.', demo: ['admin@jayapurakab.go.id', 'admin123'] },
 };
