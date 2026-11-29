@@ -161,12 +161,17 @@ async function loadLocal() {
 // API PHP: '/api/potensi/x?y=1' -> 'api/index.php?r=potensi/x&y=1' (jalan di XAMPP tanpa mod_rewrite, juga di subfolder)
 function apiUrl(path) {
   const [p, qs] = path.replace(/^\/api\//, '').split('?');
-  return 'api/index.php?r=' + p + (qs ? '&' + qs : '');
+  return (SERVER ? SERVER + '/' : '') + 'api/index.php?r=' + p + (qs ? '&' + qs : '');
 }
 /** Di aplikasi Android, API dijalankan oleh server lokal di HP (local-api.js), tanpa XAMPP atau alamat server. */
 const LOCAL = !!window.KLocal;
+/** Alamat website DPMPTSP (opsional, khusus aplikasi). Bila diisi, aplikasi memakai database website sehingga
+    data pendata masuk ke antrean admin dan status terbit dari admin ikut tampil di HP. */
+const DEFAULT_SERVER = 'https://khenambay.my.id';   // website resmi; aplikasi langsung tersambung ke sini
+let SERVER = LOCAL ? ((s) => (s === 'local' ? '' : s || DEFAULT_SERVER))(LS.get('server')) : '';
+const useLocal = () => LOCAL && !SERVER;
 async function api(path, opts = {}) {
-  if (LOCAL) {
+  if (useLocal()) {
     try { return await window.KLocal.request(path, { method: opts.method, body: opts.body, token: opts.noAuth ? '' : S.auth?.token }); }
     catch (x) {
       if (x.status === 401 && S.auth && !path.startsWith('/api/auth/')) { S.auth = null; LS.set('auth', null); setTimeout(() => { toast('Sesi berakhir. Silakan masuk lagi.', 'warn'); render(); }, 0); }
@@ -772,7 +777,7 @@ const roleBadge = (b) => `<span class="badge ${b === 'Sudah masuk' ? 'b-g' : 'b-
 function startFoot() {
   return `${isRole('investor') ? '' : `<p class="small st-note">Investor yang ingin mengajukan minat? <a href="#/masuk/investor?next=%23%2Finvestor">Masuk</a> atau <a href="#/daftar">daftar gratis</a>.</p>`}
     ${me() ? `<p class="small st-note">Masuk sebagai <b>${esc(me().nama)}</b> · <a href="#" data-act="logout">Keluar</a></p>` : ''}
-    <p class="xs st-fine">Prototipe lomba Inovasi Teknologi HUT ke-10 DPMPTSP Kabupaten Jayapura · data contoh${IN_APP && !LOCAL ? ' · <a href="#" data-act="app-server">Ubah alamat server</a>' : ''}</p>`;
+    <p class="xs st-fine">Prototipe lomba Inovasi Teknologi HUT ke-10 DPMPTSP Kabupaten Jayapura · data contoh${LOCAL ? ` · <a href="#/server">${SERVER ? 'Tersambung ke server DPMPTSP' : 'Sambungkan ke server DPMPTSP'}</a>` : ''}</p>`;
 }
 const startLogo = (cls = '') => `<div class="logo ${cls}"><img src="icons/logo-cenderawasih.png" alt=""><div><b>Khenambay</b><small>Satu data, sejuta peluang investasi</small></div></div>`;
 
@@ -964,7 +969,7 @@ function vAdminPC() {
 // Masuk & daftar
 // =====================================================================
 const ROLE_INFO = {
-  pendata: { t: 'Pendata lapangan', d: 'Akun pendata dibuat oleh DPMPTSP. Setelah masuk sekali, aplikasi tetap bisa dipakai tanpa sinyal.', demo: ['fauzandano6@gmail.com', 'pendata123'] },
+  pendata: { t: 'Pendata lapangan', d: 'Akun pendata dibuat oleh DPMPTSP. Setelah masuk sekali, aplikasi tetap bisa dipakai tanpa sinyal.' },
   investor: { t: 'Investor', d: 'Masuk untuk menyimpan peluang, melihat angka keuangan, dan mengajukan minat investasi. Bertanya ke Cenra tetap bisa tanpa akun.', demo: ['investor@demo.id', 'investor123'] },
   admin: { t: 'Admin DPMPTSP', d: 'Khusus petugas verifikasi DPMPTSP Kabupaten Jayapura.', demo: ['admin@jayapurakab.go.id', 'admin123'] },
 };
@@ -992,6 +997,7 @@ function vLogin(role) {
       ${role === 'investor' ? `<p class="small">Belum punya akun? <a href="#/daftar?next=${encodeURIComponent(nextOf('#/investor'))}" style="font-weight:700">Daftar gratis</a></p>` : ''}
     </div>
     ${role === 'investor' ? '<a class="btn ghost block" href="#/investor">Lanjut lihat-lihat tanpa login</a>' : '<a class="btn ghost block" href="#/">Kembali ke pilihan peran</a>'}
+    ${LOCAL ? `<a class="small" href="#/server" style="justify-self:center;text-align:center">${SERVER ? 'Akun dari server DPMPTSP · ubah' : 'Akun dari data di HP · sambungkan ke server DPMPTSP'}</a>` : ''}
     <div class="cenra-hello"><img src="${CENRA_IMG.menyapa}" alt=""><div class="bubble">${role === 'investor' ? 'Tanpa login Anda tetap bisa melihat peta dan daftar peluang. Untuk berinvestasi, masuk dulu, ya!' : 'Selamat datang kembali! Masukkan email dan kata sandi akun Anda.'}</div></div>`, role === 'investor');
 }
 function vRegister() {
@@ -1139,12 +1145,12 @@ async function afterAuth(res, def, direct) {
 async function logout() {
   const pending = S.outbox.length;
   if (!confirm(pending ? `Masih ada ${pending} perubahan yang belum terkirim. Data itu tetap tersimpan di perangkat dan dikirim saat Anda masuk lagi. Keluar sekarang?` : 'Keluar dari akun ini?')) return;
-  if (S.online || LOCAL) { try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* abaikan */ } }
+  if (S.online || useLocal()) { try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* abaikan */ } }
   S.auth = null; LS.set('auth', null); LS.set('role', null); S.chat = {}; S.kyc = null; LS.set('kyc', null); S.kf = null; S.kycSaved = null; S.akyc = null; S.akycD = null; S.audit = null;
   await idb.put('cache', { id: 'potensi', items: S.potensi.filter((p) => p.status === 'Terbit').map((p) => ({ ...p, data: { ...p.data, kontak: undefined, irr: undefined, payback: undefined, pendata: undefined } })), role: 'tamu' });
   await idb.put('cache', { id: 'minat', items: [] });
   await loadLocal(); location.hash = '#/'; toast('Anda sudah keluar', 'ok');
-  if (S.online || LOCAL) refresh().then(loadLocal).catch(() => {});
+  if (S.online || useLocal()) refresh().then(loadLocal).catch(() => {});
 }
 const lockCard = (text, next) => `<div class="card soft stack-s" style="text-align:center"><span style="font-size:26px">🔒</span><b>${text}</b>
   <div class="row" style="justify-content:center"><a class="btn sm" href="${loginHref('investor', next)}">Masuk</a><a class="btn sm ghost" href="#/daftar?next=${encodeURIComponent(next || location.hash)}">Daftar gratis</a></div></div>`;
@@ -1486,6 +1492,52 @@ function pNotif() {
       <span class="grow"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></span><span class="xs mono muted">${ago(n.t)}</span></button>`).join('') || '<p class="muted">Belum ada notifikasi.</p>'}
   </div>`;
 }
+function vServer() {
+  const back = isRole('pendata') ? '#/pendata/profil' : '#/';
+  return `<div class="page stack">
+    <div class="head"><a class="back" href="${back}" aria-label="Kembali">${ic('back')}</a><div class="grow"><h1 style="font-size:22px">Server DPMPTSP</h1><p class="small muted">Sambungkan aplikasi ke website Khenambay</p></div></div>
+    <div class="card stack-s">
+      <b>${SERVER ? 'Tersambung ke website' : 'Memakai data di HP'}</b>
+      <p class="small muted">${SERVER ? `Akun dan data diambil dari <b>${esc(SERVER)}</b>. Data pendata masuk ke antrean admin, dan status terbit dari admin ikut tampil di HP. Tanpa sinyal, data tetap disimpan di HP lalu dikirim saat tersambung lagi.` : 'Aplikasi berjalan sendiri tanpa server. Data di HP tidak muncul di web admin, dan sebaliknya.'}</p>
+    </div>
+    <div class="card stack">
+      <label class="field">Alamat website <span class="hint">bawaan: ${DEFAULT_SERVER}</span>
+        <input id="srv-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" value="${esc(SERVER || DEFAULT_SERVER)}"></label>
+      <div id="srv-err" class="card coral small" hidden></div>
+      <button type="button" class="btn block" data-act="srv-save">${ic('sync')} Tes & sambungkan</button>
+      ${SERVER ? `<button type="button" class="btn ghost block" data-act="srv-off">Putuskan, pakai data di HP saja</button>` : ''}
+      <p class="xs muted">Alamat harus diawali https://. Saat berpindah, Anda perlu masuk lagi dengan akun yang terdaftar di server itu. Data yang belum terkirim tetap disimpan di HP.</p>
+    </div>
+  </div>`;
+}
+/** Simpan alamat server setelah memastikan website Khenambay benar-benar menjawab. */
+async function serverSave() {
+  const inp = $('#srv-url'); const err = $('#srv-err'); err.hidden = true;
+  let url = inp.value.trim().replace(/[#?].*$/, '').replace(/\/(index\.(php|html))?$/i, '').replace(/\/api(\/index\.php)?$/i, '').replace(/\/+$/, '');
+  if (!url) { err.hidden = false; err.textContent = 'Isi alamat website dulu.'; return; }
+  if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url)) { err.hidden = false; err.textContent = 'Alamat harus diawali https:// (misalnya alamat tunnel Cloudflare).'; return; }
+  const btn = $('[data-act="srv-save"]'); btn.disabled = true; btn.textContent = 'Menghubungi server…';
+  try {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 10000);
+    const r = await fetch(url + '/api/index.php?r=ping', { cache: 'no-store', signal: ctrl.signal }); clearTimeout(t);
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error();
+    await serverSet(url, 'Tersambung ke server DPMPTSP. Silakan masuk dengan akun di server itu.');
+  } catch {
+    btn.disabled = false; btn.innerHTML = ic('sync') + ' Tes & sambungkan';
+    err.hidden = false; err.textContent = 'Server tidak menjawab. Periksa internet dan alamatnya (harus sampai ke folder tempat Khenambay dipasang).';
+  }
+}
+async function serverSet(url, pesan) {
+  if (url === SERVER) { toast(pesan, 'ok'); location.hash = '#/'; return; }
+  if (S.auth && !confirm('Anda akan dikeluarkan dari akun ini karena akun di HP dan di server berbeda. Lanjutkan?')) return;
+  SERVER = url; LS.set('server', url ? (url === DEFAULT_SERVER ? null : url) : 'local');
+  S.auth = null; LS.set('auth', null); LS.set('role', null); S.kyc = null; LS.set('kyc', null); S.kf = null; S.kycSaved = null; S.chat = {};
+  await Promise.all(['cache', 'mine'].map((st) => idb.clear(st)));
+  S.potensi = []; S.minat = []; await loadLocal();
+  toast(pesan, 'ok', 5000); location.hash = '#/';
+  checkOnline(); try { await refresh(); await loadLocal(); rerenderLive(true); } catch { /* server belum terjangkau */ }
+}
 function pProfil() {
   const s = S.settings;
   const tg = (k, t, d) => `<label class="row" style="padding:12px 0;border-bottom:1px solid var(--line)"><span class="grow"><b class="small">${t}</b><br><span class="xs muted">${d}</span></span><span class="toggle"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}><span></span></span></label>`;
@@ -1499,6 +1551,7 @@ function pProfil() {
     <div class="stack-s">
       <button type="button" class="item" data-open-cenra="faq"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('spark')}</span><span class="grow"><b>Panduan & FAQ bersama Cenra</b></span>${ic('chev')}</button>
       <button type="button" class="item" data-act="sync-now"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('sync')}</span><span class="grow"><b>Kirim data sekarang</b><small>${S.outbox.length} perubahan menunggu</small></span>${ic('chev')}</button>
+      ${LOCAL ? `<a class="item" href="#/server"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('sync')}</span><span class="grow"><b>Server DPMPTSP</b><small>${SERVER ? 'Tersambung ke website' : 'Belum tersambung, data hanya di HP'}</small></span>${ic('chev')}</a>` : ''}
       <button type="button" class="item" data-act="pw"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('shield')}</span><span class="grow"><b>Ganti kata sandi</b><small>Perangkat lain otomatis dikeluarkan</small></span>${ic('chev')}</button>
       <button type="button" class="item" data-act="logout"><span class="ic" style="background:var(--coralS);color:var(--red)">${ic('logout')}</span><span class="grow"><b style="color:var(--red)">Keluar</b><small>Data yang belum terkirim tetap tersimpan di HP</small></span></button>
     </div>
@@ -1718,7 +1771,7 @@ function aVerify(id) {
   const p = byId(id); if (!p) return aTop('Data tidak ditemukan', '');
   const d = p.data; const checks = aiChecks(p); const bad = checks.filter((c) => !c.ok); const sug = suggestLevel(p, checks);
   const lvSel = verifyPhotos[id + ':lv'] ?? (p.status === 'Terbit' ? p.level : Math.max(sug, 2));
-  if (verifyPhotos[id] === undefined && (S.online || LOCAL)) { verifyPhotos[id] = null; api('/api/potensi/' + encodeURIComponent(id)).then((r) => { verifyPhotos[id] = r.photos || []; verifyPhotos[id + ':docs'] = r.docs || []; rerenderLive(true); }).catch(() => { verifyPhotos[id] = []; }); }
+  if (verifyPhotos[id] === undefined && (S.online || useLocal())) { verifyPhotos[id] = null; api('/api/potensi/' + encodeURIComponent(id)).then((r) => { verifyPhotos[id] = r.photos || []; verifyPhotos[id + ':docs'] = r.docs || []; rerenderLive(true); }).catch(() => { verifyPhotos[id] = []; }); }
   const photos = verifyPhotos[id] || []; const docs = verifyPhotos[id + ':docs'] || [];
   const W = 420, H = 300; const [x, y] = d.lat != null ? proj(d.lat, d.lon, W, H) : [0, 0];
   const near = d.lat != null ? findDuplicates(d, id).slice(0, 3).map((n) => { const [a, b] = proj(n.p.data.lat, n.p.data.lon, W, H); return `<circle cx="${a}" cy="${b}" r="7" fill="#F2B33D" stroke="#fff" stroke-width="2"/>`; }).join('') : '';
@@ -1940,7 +1993,7 @@ const kycBadge = (st) => `<span class="badge ${st === 'Terverifikasi' ? 'b-g' : 
 const tglID = (v) => (v ? new Date(v + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const kycOK = () => S.kyc?.status === 'Terverifikasi';
 function setKyc(k) { if (!k) return; S.kyc = k; LS.set('kyc', k); }
-async function loadKyc() { if (!isRole('investor') || (!S.online && !LOCAL)) return; try { const r = await api('/api/kyc'); setKyc(r.status); S.kycSaved = r; } catch { /* offline */ } }
+async function loadKyc() { if (!isRole('investor') || (!S.online && !useLocal())) return; try { const r = await api('/api/kyc'); setKyc(r.status); S.kycSaved = r; } catch { /* offline */ } }
 
 // Sama seperti pengecekan di server: 16 angka, kode provinsi, tanggal lahir DDMMYY (perempuan: tanggal + 40).
 const PROV = '11 12 13 14 15 16 17 18 19 21 31 32 33 34 35 36 51 52 53 61 62 63 64 65 71 72 73 74 75 76 81 82 91 92 93 94 95 96'.split(' ');
@@ -2076,7 +2129,7 @@ async function kycAddDoc(jenis, file) {
 async function kycSend(btn) {
   const f = S.kf; const err = $('#kyc-err');
   if (!f.setuju1 || !f.setuju2) { err.hidden = false; err.textContent = 'Centang kedua pernyataan dulu.'; return; }
-  if (!S.online && !LOCAL) { err.hidden = false; err.textContent = 'Pengiriman verifikasi butuh internet. Data Anda tetap di layar ini, kirim lagi saat ada sinyal.'; return; }
+  if (!S.online && !useLocal()) { err.hidden = false; err.textContent = 'Pengiriman verifikasi butuh internet. Data Anda tetap di layar ini, kirim lagi saat ada sinyal.'; return; }
   btn.disabled = true; btn.textContent = 'Mengirim…';
   try {
     const r = await api('/api/kyc', { method: 'POST', body: { data: f.data, files: f.files, setuju: true }, timeout: 60000 });
@@ -2219,7 +2272,7 @@ setInterval(() => {
 // Router & render
 // =====================================================================
 const ROUTES = [
-  [/^#\/?$/, vStart], [/^#\/masuk\/(\w+)(?:\?.*)?$/, vLogin], [/^#\/daftar(?:\?.*)?$/, vRegister], [/^#\/lupa\/(\w+)$/, vLupa], [/^#\/pendata$/, pHome], [/^#\/pendata\/baru$/, () => pForm(null)], [/^#\/pendata\/ubah\/(.+)$/, pForm], [/^#\/pendata\/data(\?.*)?$/, pRiwayat],
+  [/^#\/?$/, vStart], [/^#\/masuk\/(\w+)(?:\?.*)?$/, vLogin], [/^#\/daftar(?:\?.*)?$/, vRegister], [/^#\/lupa\/(\w+)$/, vLupa], [/^#\/server$/, vServer], [/^#\/pendata$/, pHome], [/^#\/pendata\/baru$/, () => pForm(null)], [/^#\/pendata\/ubah\/(.+)$/, pForm], [/^#\/pendata\/data(\?.*)?$/, pRiwayat],
   [/^#\/pendata\/data\/([^?]+)$/, pDetail], [/^#\/pendata\/notif$/, pNotif], [/^#\/pendata\/profil$/, pProfil],
   [/^#\/investor$/, iMap], [/^#\/investor\/daftar$/, iList], [/^#\/investor\/p\/(.+)$/, iDetail], [/^#\/investor\/minat\/(.+)$/, iMinat], [/^#\/investor\/terkirim\/(.+)$/, iSent], [/^#\/investor\/disimpan$/, iSaved], [/^#\/investor\/verifikasi$/, iVerif],
   [/^#\/admin$/, aHome], [/^#\/admin\/antrean$/, aQueue], [/^#\/admin\/v\/(.+)$/, aVerify], [/^#\/admin\/peta$/, aMap], [/^#\/admin\/kesiapan$/, aLevels], [/^#\/admin\/ekstraksi$/, aExtract], [/^#\/admin\/minat$/, aMinat], [/^#\/admin\/investor$/, aKyc], [/^#\/admin\/investor\/(\d+)$/, aKycDetail], [/^#\/admin\/keamanan$/, aSecurity],
@@ -2270,7 +2323,7 @@ function mount(route) {
   const lf = $('#login-form');
   if (lf) lf.addEventListener('submit', async (e) => {
     e.preventDefault(); const err = $('#auth-err'); err.hidden = true;
-    if (!S.online && !LOCAL) { err.hidden = false; err.textContent = 'Masuk pertama kali butuh internet. Setelah itu aplikasi bisa dipakai offline.'; return; }
+    if (!S.online && !useLocal()) { err.hidden = false; err.textContent = 'Masuk pertama kali butuh internet. Setelah itu aplikasi bisa dipakai offline.'; return; }
     const btn = lf.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Memeriksa…';
     try {
       const role = lf.dataset.role; const res = await api('/api/auth/login', { method: 'POST', body: { email: lf.email.value, password: lf.password.value, role }, noAuth: true });
@@ -2371,7 +2424,8 @@ document.addEventListener('click', async (e) => {
   switch (a) {
     // ----- pendata -----
     case 'logout': e.preventDefault(); logout(); break;
-    case 'app-server': e.preventDefault(); window.KhenambayNative?.openSettings(); break;
+    case 'srv-save': e.preventDefault(); serverSave(); break;
+    case 'srv-off': e.preventDefault(); serverSet('', 'Aplikasi kembali memakai data di HP.'); break;
     // ----- verifikasi investor -----
     case 'kjenis': { const f = kycDraft(); f.data.jenis = v; f.data.idJenis = v === 'asing' ? 'Paspor' : f.data.idJenis === 'Paspor' && v !== 'badan' ? 'KTP' : f.data.idJenis || 'KTP'; if (f.data.idJenis === 'KTP') f.data.kewarganegaraan = 'Indonesia'; else if (f.data.kewarganegaraan === 'Indonesia') f.data.kewarganegaraan = ''; rerender(); break; }
     case 'kidj': S.kf.data.idJenis = v; S.kf.data.kewarganegaraan = v === 'KTP' ? 'Indonesia' : S.kf.data.kewarganegaraan === 'Indonesia' ? '' : S.kf.data.kewarganegaraan; rerender(); break;
@@ -2530,7 +2584,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
   if (!location.hash && LS.get('role', null)) location.replace('#/' + LS.get('role', null));
   render();
   await checkOnline();
-  if ((S.online && !S.potensi.length) || LOCAL) { try { await refresh(); } catch { /* biarkan */ } }
+  if ((S.online && !S.potensi.length) || useLocal()) { try { await refresh(); } catch { /* biarkan */ } }
   rerenderLive(true);
   setInterval(checkOnline, 20000);
 })();
