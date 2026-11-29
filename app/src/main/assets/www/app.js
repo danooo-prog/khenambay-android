@@ -997,7 +997,7 @@ function vLogin(role) {
       ${role === 'investor' ? `<p class="small">Belum punya akun? <a href="#/daftar?next=${encodeURIComponent(nextOf('#/investor'))}" style="font-weight:700">Daftar gratis</a></p>` : ''}
     </div>
     ${role === 'investor' ? '<a class="btn ghost block" href="#/investor">Lanjut lihat-lihat tanpa login</a>' : '<a class="btn ghost block" href="#/">Kembali ke pilihan peran</a>'}
-    ${LOCAL ? `<a class="small" href="#/server" style="justify-self:center;text-align:center">${SERVER ? 'Akun dari server DPMPTSP · ubah' : 'Akun dari data di HP · sambungkan ke server DPMPTSP'}</a>` : ''}
+    ${LOCAL && !SERVER ? `<a class="small" href="#/server" style="justify-self:center;text-align:center">Belum tersambung ke server DPMPTSP · sambungkan</a>` : ''}
     <div class="cenra-hello"><img src="${CENRA_IMG.menyapa}" alt=""><div class="bubble">${role === 'investor' ? 'Tanpa login Anda tetap bisa melihat peta dan daftar peluang. Untuk berinvestasi, masuk dulu, ya!' : 'Selamat datang kembali! Masukkan email dan kata sandi akun Anda.'}</div></div>`, role === 'investor');
 }
 function vRegister() {
