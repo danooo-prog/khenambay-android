@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const fmtNum = (n, d = 1) => n == null ? '—' : Number(n).toLocaleString('id-ID', { maximumFractionDigits: d });
 function rp(n) {
-  if (n == null || n === '') return '—';
+  if (n == null || n === '') return 'Belum dikaji';
   if (n >= 1e9) return 'Rp ' + fmtNum(n / 1e9) + ' M';
   if (n >= 1e6) return 'Rp ' + fmtNum(n / 1e6, 0) + ' jt';
   return 'Rp ' + fmtNum(n, 0);
@@ -53,6 +53,8 @@ const IC = {
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', alert: 'M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   wifiOff: 'M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18', sync: 'M4 12a8 8 0 0 1 14.4-4.8L20 9M20 4v5h-5M20 12a8 8 0 0 1-14.4 4.8L4 15M4 20v-5h5',
   fish: 'M3 12c3-5 9-6 14-3l4-3v12l-4-3c-5 3-11 2-14-3zM15 11h.01', leaf: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7', wave: 'M3 15c3-3 6 3 9 0s6 3 9 0M3 9c3-3 6 3 9 0s6 3 9 0',
+  cow: 'M7 9c-2 0-3.5-1-4-3 2 0 3 .3 4 1M17 9c2 0 3.5-1 4-3-2 0-3 .3-4 1M7 8h10v6a5 5 0 0 1-10 0zM10 17h.01M14 17h.01M10 11h.01M14 11h.01',
+  anchor: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 8v13M8 11h8M4 14c0 4 3.6 7 8 7s8-3 8-7M4 14l-1.5 1.5M4 14l1.5 1.5M20 14l-1.5 1.5M20 14l1.5 1.5',
   sprout: 'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 12c0-4 3-7 7-7 0 4-3 7-7 7z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
   upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4', filter: 'M4 6h16M7 12h10M10 18h4', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', send: 'M4 12h15M13 6l6 6-6 6', copy: 'M8 8h12v12H8zM4 16V4h12',
@@ -65,13 +67,15 @@ const SECTORS = {
   Perkebunan: { c: 'var(--kebun)', hex: '#C26A2C', ic: 'leaf', en: 'Plantation' },
   Pariwisata: { c: 'var(--wisata)', hex: '#D04A72', ic: 'wave', en: 'Tourism' },
   Pertanian: { c: 'var(--tani)', hex: '#8A9A1F', ic: 'sprout', en: 'Agriculture' },
+  Peternakan: { c: 'var(--ternak)', hex: '#B07A3A', ic: 'cow', en: 'Livestock' },
+  'Industri & Logistik': { c: 'var(--industri)', hex: '#5B6FB5', ic: 'anchor', en: 'Industry & Logistics' },
   Lainnya: { c: 'var(--lain)', hex: '#6B7A80', ic: 'box', en: 'Other' },
 };
 const sec = (s) => SECTORS[s] || SECTORS.Lainnya;
 const LEVELS = ['', 'Potensi', 'Terverifikasi', 'Lahan jelas', 'Ada kajian', 'Siap ditawarkan'];
 const LEVELS_EN = ['', 'Potential', 'Verified', 'Land cleared', 'Study available', 'Ready to offer'];
 const INFRA = ['Jalan aspal', 'Jalan tanah', 'Listrik PLN', 'Sinyal 4G', 'Sinyal SMS', 'Air bersih', 'Dermaga'];
-const LAHAN = ['Aset pemda', 'Milik pribadi', 'Tanah adat'];
+const LAHAN = ['Aset pemerintah', 'Milik pribadi', 'Tanah adat'];
 const MUSY = ['Belum dimulai', 'Sedang berjalan', 'Sudah disepakati'];
 const SATUAN = ['ha', 'ton', 'unit', 'kamar', 'kolam', 'ekor'];
 const meter = (lv) => `<div class="meter l${lv}" aria-label="Tingkat kesiapan ${lv} dari 5"><i></i><i></i><i></i><i></i><i></i></div>`;
@@ -205,7 +209,7 @@ async function sync(manual = false) {
     const pot = isRole('pendata') ? ob.filter((o) => o.kind === 'potensi') : [];
     if (pot.length) {
       const res = await api('/api/sync', { method: 'POST', timeout: 60000,
-        body: { items: pot.map((o) => ({ id: o.id, data: o.data, photos: o.photos, baseVersion: o.baseVersion, force: !!o.force })) } });
+        body: { items: pot.map((o) => ({ id: o.id, data: o.data, photos: o.photos, docs: o.docs || [], baseVersion: o.baseVersion, force: !!o.force })) } });
       for (const r of res.results) {
         const m = await idb.get('mine', r.id);
         if (r.ok) {
@@ -276,6 +280,13 @@ const DISTRIK = [
   ['Nimboran', -2.64, 140.16], ['Nimbokrang', -2.70, 139.98], ['Namblong', -2.61, 140.07], ['Unurum Guay', -2.92, 139.72],
   ['Kaureh', -3.05, 139.82], ['Airu', -3.10, 140.06], ['Yapsi', -2.96, 139.95],
 ];
+/** Daftar kampung per distrik (dari daftar kampung offline di stamp.js). */
+function kampungOptions(distrik) {
+  const all = window.KStamp?.kampung || [];
+  const mine = all.filter((k) => k[1] === distrik).map((k) => k[0]);
+  const rest = all.filter((k) => k[1] !== distrik).map((k) => k[0]);
+  return [...mine, ...rest].map((n) => `<option value="${esc(n)}"></option>`).join('');
+}
 const BOX = { w: 139.55, e: 140.80, n: -2.25, s: -3.22 };
 const COAST = [[139.55, -2.32], [139.75, -2.33], [139.95, -2.335], [140.10, -2.35], [140.22, -2.40], [140.28, -2.43], [140.33, -2.44],
   [140.36, -2.46], [140.39, -2.475], [140.41, -2.46], [140.43, -2.42], [140.50, -2.45], [140.60, -2.50], [140.70, -2.52], [140.80, -2.53]];
@@ -325,6 +336,9 @@ const KOMODITAS = [
   ['vanili', 'Vanili', 'Perkebunan'], ['sawit', 'Kelapa Sawit', 'Perkebunan'], ['sagu', 'Sagu', 'Pertanian'], ['padi', 'Padi', 'Pertanian'], ['jagung', 'Jagung', 'Pertanian'],
   ['sayur', 'Sayuran', 'Pertanian'], ['madu', 'Madu Hutan', 'Pertanian'], ['nila', 'Ikan Nila', 'Perikanan'], ['lele', 'Ikan Lele', 'Perikanan'], ['rumput laut', 'Rumput Laut', 'Perikanan'],
   ['udang', 'Udang', 'Perikanan'], ['ikan', 'Ikan', 'Perikanan'], ['keramba', 'Keramba Ikan', 'Perikanan'], ['homestay', 'Homestay', 'Pariwisata'], ['pantai', 'Pantai', 'Pariwisata'],
+  ['tuna', 'Ikan Tuna', 'Perikanan'], ['cakalang', 'Ikan Cakalang', 'Perikanan'], ['sapi', 'Sapi', 'Peternakan'], ['kambing', 'Kambing', 'Peternakan'],
+  ['babi', 'Babi', 'Peternakan'], ['ayam', 'Ayam', 'Peternakan'], ['unggas', 'Unggas', 'Peternakan'], ['ternak', 'Ternak', 'Peternakan'],
+  ['pelabuhan', 'Pelabuhan', 'Industri & Logistik'], ['gudang', 'Gudang', 'Industri & Logistik'], ['logistik', 'Logistik', 'Industri & Logistik'], ['pabrik', 'Pabrik', 'Industri & Logistik'],
   ['air terjun', 'Air Terjun', 'Pariwisata'], ['cottage', 'Cottage', 'Pariwisata'], ['wisata', 'Wisata Alam', 'Pariwisata'], ['danau', 'Wisata Danau', 'Pariwisata'],
 ];
 function parseStory(text) {
@@ -357,7 +371,7 @@ function parseStory(text) {
   if (infra.length) { out.infra = infra; found.push('infrastruktur'); }
   if (/tanah adat|hak ulayat|ondoafi|kepala suku|marga/.test(s)) out.lahan = 'Tanah adat';
   else if (/milik pribadi|punya pribadi|bersertifikat|sertifikat/.test(s)) out.lahan = 'Milik pribadi';
-  else if (/pemda|pemerintah|aset daerah/.test(s)) out.lahan = 'Aset pemda';
+  else if (/pemda|pemerintah|aset daerah/.test(s)) out.lahan = 'Aset pemerintah';
   if (out.lahan) found.push('status lahan');
   if ((m = s.match(/(ondoafi|kepala suku)\s+([a-z]+)/))) { out.adat = title(m[1] + ' ' + m[2]); found.push('pihak adat'); }
   if (/sudah sepakat|sudah setuju|disepakati/.test(s)) out.musyawarah = 'Sudah disepakati';
@@ -368,7 +382,7 @@ function parseStory(text) {
 function ringkas(d, lang = 'id') {
   const s = sec(d.sektor);
   if (lang === 'en') {
-    const lahan = { 'Aset pemda': 'a local-government asset', 'Milik pribadi': 'privately owned', 'Tanah adat': 'customary (adat) land' }[d.lahan] || 'not yet recorded';
+    const lahan = { 'Aset pemerintah': 'a government asset', 'Milik pribadi': 'privately owned', 'Tanah adat': 'customary (adat) land' }[d.lahan] || 'not yet recorded';
     const mus = { 'Belum dimulai': 'not yet started', 'Sedang berjalan': 'in progress', 'Sudah disepakati': 'agreed' }[d.musyawarah];
     return `${s.en} opportunity "${d.nama}" in ${d.kampung ? d.kampung + ' village, ' : ''}${d.distrik || 'Jayapura Regency'} district` +
       `${d.luas ? `, ${fmtNum(d.luas)} ${d.satuan}` : ''}${d.produksi ? `, producing about ${d.produksi.replace('ton/tahun', 'tonnes/year')}` : ''}. ` +
@@ -418,7 +432,7 @@ function aiChecks(item) {
 function suggestLevel(item, checks = aiChecks(item)) {
   const d = item.data; if (checks.some((c) => !c.ok)) return 1;
   let lv = 2;
-  if (d.lahan === 'Aset pemda' || d.lahan === 'Milik pribadi' || (d.lahan === 'Tanah adat' && d.musyawarah === 'Sudah disepakati')) lv = 3;
+  if (d.lahan === 'Aset pemerintah' || d.lahan === 'Milik pribadi' || (d.lahan === 'Tanah adat' && d.musyawarah === 'Sudah disepakati')) lv = 3;
   if (lv === 3 && d.irr && d.payback) lv = 4;
   return Math.max(lv, item.level === 5 ? 5 : 0);
 }
@@ -458,15 +472,16 @@ function extractDoc(text) {
   return { fields: F.filter((f) => f.value != null && f.value !== ''), judul: tm ? tm[1].trim() : '' };
 }
 const CONTOH_DOK = `KAJIAN KELAYAKAN USAHA
-Keramba Jaring Apung Ikan Nila Asei
-Kampung Asei, Distrik Sentani Timur, Kabupaten Jayapura
+Budidaya Ikan Nila Keramba Danau Sentani
+Kampung Nolokla, Distrik Sentani Timur, Kabupaten Jayapura
+(Dokumen contoh untuk uji fitur ekstraksi. Fakta di Bab 1 dari ANTARA Papua, 2 April 2023; angka Bab 3 dan 5 hanya ilustrasi.)
 
 BAB 1. PENDAHULUAN
-Danau Sentani memiliki potensi budidaya ikan air tawar yang besar. Kelompok pembudidaya ikan Asei telah mengelola 60 unit keramba secara tradisional.
+Danau Sentani memiliki 542 unit keramba seluas 8,71 ha dengan produksi sekitar 90 ton per tahun. Kawasan budidaya yang dapat dikembangkan seluas 149,76 ha dan baru sekitar 6% yang dimanfaatkan.
 
 BAB 3. ASPEK TEKNIS
 Rencana pengembangan mencakup 120 unit keramba baru, gudang pakan, dan unit pendingin. Kapasitas produksi 120 ton per tahun ikan nila segar.
-Status lahan: milik pribadi bersertifikat atas nama kelompok, untuk fasilitas darat seluas 0,8 ha.
+Status lahan: tanah adat dengan persetujuan ondoafi, untuk fasilitas darat seluas 0,8 ha.
 
 BAB 5. ANALISIS KEUANGAN
 Total kebutuhan investasi sebesar Rp 6,5 miliar, terdiri atas keramba, gudang, dan modal kerja tahun pertama.
@@ -474,7 +489,7 @@ Dengan harga jual rata-rata Rp 38.000/kg, proyek menghasilkan IRR sebesar 16,8% 
 Payback period diperkirakan 5 tahun sejak produksi pertama.
 
 BAB 6. KESIMPULAN
-Usaha layak dijalankan dengan kemitraan antara investor dan kelompok pembudidaya ikan Asei.`;
+Usaha layak dijalankan dengan kemitraan antara investor dan kelompok pembudidaya ikan di Kampung Nolokla.`;
 
 // =====================================================================
 // Cenra — asisten AI
@@ -518,11 +533,14 @@ const IZIN = {
   Pariwisata: ['NIB melalui OSS', 'PKKPR', 'Persetujuan lingkungan', 'Sertifikat standar usaha pariwisata (TDUP)'],
   Perkebunan: ['NIB melalui OSS', 'PKKPR', 'Persetujuan lingkungan (UKL-UPL atau AMDAL)', 'IUP-B bila kebun di atas 25 ha'],
   Pertanian: ['NIB melalui OSS', 'PKKPR', 'Persetujuan lingkungan (UKL-UPL)', 'Sertifikat standar usaha pertanian'],
+  Peternakan: ['NIB melalui OSS', 'PKKPR', 'Persetujuan lingkungan (UKL-UPL)', 'Sertifikat standar usaha peternakan'],
+  'Industri & Logistik': ['NIB melalui OSS', 'PKKPR', 'Persetujuan lingkungan (UKL-UPL atau AMDAL)', 'Persetujuan bangunan gedung (PBG)'],
 };
 const IZIN_EN = { 'NIB melalui OSS': 'Business ID (NIB) via OSS', 'PKKPR (kesesuaian tata ruang)': 'PKKPR (spatial-use conformity)', 'PKKPR': 'PKKPR (spatial-use conformity)',
   'Persetujuan lingkungan (UKL-UPL)': 'Environmental approval (UKL-UPL)', 'Persetujuan lingkungan': 'Environmental approval', 'Persetujuan lingkungan (UKL-UPL atau AMDAL)': 'Environmental approval (UKL-UPL or AMDAL)',
   'Sertifikat standar usaha perikanan': 'Fisheries business standard certificate', 'Sertifikat standar usaha pariwisata (TDUP)': 'Tourism business standard certificate (TDUP)',
-  'IUP-B bila kebun di atas 25 ha': 'Plantation permit (IUP-B) above 25 ha', 'Sertifikat standar usaha pertanian': 'Agriculture business standard certificate' };
+  'IUP-B bila kebun di atas 25 ha': 'Plantation permit (IUP-B) above 25 ha', 'Sertifikat standar usaha pertanian': 'Agriculture business standard certificate',
+  'Sertifikat standar usaha peternakan': 'Livestock business standard certificate', 'Persetujuan bangunan gedung (PBG)': 'Building approval (PBG)' };
 
 function miniOpp(p) {
   return `<button type="button" class="mini-opp" data-go="#/investor/p/${esc(p.id)}"><span class="secdot" style="background:${sec(p.data.sektor).c}"></span>
@@ -1204,7 +1222,7 @@ let geoWatch = null, recog = null;
 function newDraft(edit) {
   if (edit) {
     const m = S.mine.find((x) => x.id === edit);
-    if (m) return { id: m.id, step: 1, data: structuredClone(m.data), photos: [...(m.photos || [])], baseVersion: m.version ?? m.server?.version, story: '', lang: 'id', editing: true };
+    if (m) return { id: m.id, step: 1, data: structuredClone(m.data), photos: [...(m.photos || [])], docs: [...(m.docs || [])], baseVersion: m.version ?? m.server?.version, story: '', lang: 'id', editing: true };
     const p = byId(edit);
     if (p) return { id: p.id, step: 1, data: { ...structuredClone(p.data), pendata: S.settings.nama }, photos: [], baseVersion: p.version, story: '', lang: 'id', editing: true };
   }
@@ -1212,7 +1230,7 @@ function newDraft(edit) {
   if (saved && !saved.editing) return saved;
   return { id: uid(), step: 1, data: { nama: '', sektor: '', distrik: S.settings.distrik, kampung: '', lat: null, lon: null, akurasi: null, luas: null, satuan: 'ha', produksi: '', lahan: '', adat: '', musyawarah: '', infra: [], nilai: null, kontak: '', catatan: '', pendata: me()?.nama || S.settings.nama, setuju: false }, photos: [], story: '', lang: 'id' };
 }
-function persistDraft() { if (D && !D.editing) LS.set('draft', { ...D, photos: [] }); }
+function persistDraft() { if (D && !D.editing) LS.set('draft', { ...D, photos: [], docs: [] }); }
 function completeness(d, photos) {
   const req = [d.lat != null, !!d.sektor, !!d.nama, !!d.luas, !!d.lahan, (d.infra || []).length > 0, photos.length > 0, !!d.kontak, !!d.setuju];
   return Math.round((req.filter(Boolean).length / req.length) * 100);
@@ -1257,7 +1275,9 @@ function step1() {
       <button type="button" class="btn ghost" data-act="gps-demo" title="Untuk mencoba di laptop tanpa GPS">Pakai titik contoh</button></div>
     ${checks}
     <div class="grid2"><label class="field">Distrik<select data-f="distrik">${DISTRIK.map(([n]) => `<option${n === d.distrik ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label class="field">Kampung<input data-f="kampung" value="${esc(d.kampung)}" placeholder="Nama kampung"></label></div>
+      <label class="field">Kampung<input data-f="kampung" list="kampung-list" autocomplete="off" value="${esc(d.kampung)}" placeholder="Pilih atau ketik kampung"></label></div>
+    <datalist id="kampung-list">${kampungOptions(d.distrik)}</datalist>
+    <p class="xs muted" style="margin-top:-6px">Pilihan kampung mengikuti distrik. Kampung yang belum ada di daftar boleh diketik.</p>
   </div>`;
 }
 function step2() {
@@ -1304,6 +1324,11 @@ function step4() {
     <div class="photos">${D.photos.map((p, i) => `<div class="photo"><img src="${p}" alt="Foto ${i + 1}"><button type="button" data-act="rmphoto" data-i="${i}" aria-label="Hapus foto ${i + 1}">${ic('close')}</button></div>`).join('')}
       ${D.photoBusy ? `<div class="photo add busy"><span class="spin">${ic('sync')}</span><br>Membaca lokasi…</div>` : D.photos.length < 3 ? `<label class="photo add">${ic('cam')}<br>Ambil foto<input type="file" accept="image/*" capture="environment" id="photo-in" class="sr-only"></label>` : ''}</div>
     ${fotoLokasi(D.data)}
+    <div class="label">Dokumen pendukung (opsional, maks. 3)</div>
+    <div class="stack-s docs-list">${(D.docs || []).map((f, i) => `<div class="item"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('doc')}</span>
+        <span class="grow"><b>${esc(f.name)}</b><br><span class="xs muted">${f.type === 'application/pdf' ? 'PDF' : 'Foto'} · ${fmtNum(f.size / 1024, 0)} KB</span></span>
+        <button type="button" class="icon-btn" data-act="rmdoc" data-i="${i}" aria-label="Hapus ${esc(f.name)}">${ic('close')}</button></div>`).join('')}
+      ${(D.docs || []).length < 3 ? `<label class="btn ghost block">${ic('upload')} Lampirkan kajian, peta, atau surat (PDF/foto, maks. 4 MB)<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" id="doc-in" hidden></label>` : ''}</div>
     <p class="xs muted">Setiap foto otomatis diberi cap seperti kamera GPS: tanggal, arah kompas, nama jalan, kampung, distrik, kabupaten, provinsi, ketinggian, kecepatan, dan peta mini${S.settings.compress ? '. Foto lalu dikompres supaya hemat kuota' : ''}.</p>
     <div class="ai-box"><div class="row between"><b>${ic('spark')} Ringkasan otomatis Cenra</b>
       <div class="seg" style="background:rgba(255,255,255,.12)"><button type="button" data-act="lang" data-v="id" aria-selected="${D.lang === 'id'}" style="${D.lang === 'id' ? '' : 'color:#fff'}">ID</button><button type="button" data-act="lang" data-v="en" aria-selected="${D.lang === 'en'}" style="${D.lang === 'en' ? '' : 'color:#fff'}">EN</button></div></div>
@@ -1355,6 +1380,27 @@ function startGPS(demo) {
     else if ($('#gps-msg')) $('#gps-msg').innerHTML = `<b>Mengunci…</b> akurasi ±${Math.round(accuracy)} m (butuh di bawah 10 m)`;
   }, (err) => { geoWatch = null; toast(err.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin lokasi di browser.' : 'GPS belum dapat sinyal. Coba di tempat terbuka.', 'warn'); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 60000 });
 }
+/** Lampiran dokumen pendukung (kajian, peta, surat): PDF atau foto, maks. 3 berkas, masing-masing 4 MB. */
+const DOC_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+function addDoc(file) {
+  if (!file) return;
+  D.docs = D.docs || [];
+  if (!DOC_TYPES.includes(file.type)) return toast('Dokumen harus PDF atau foto JPG/PNG.', 'warn');
+  if (file.size > 4 * 1024 * 1024) return toast('Dokumen terlalu besar. Maksimal 4 MB.', 'warn');
+  if (D.docs.length >= 3) return toast('Maksimal 3 dokumen.', 'warn');
+  const r = new FileReader();
+  r.onload = () => { D.docs.push({ name: file.name.slice(0, 80), type: file.type, size: file.size, url: r.result }); toast('Dokumen dilampirkan', 'ok'); rerender(); };
+  r.onerror = () => toast('Dokumen tidak bisa dibaca.', 'warn');
+  r.readAsDataURL(file);
+}
+/** Buka lampiran (data URL) di tab baru lewat blob, karena browser menolak membuka data URL langsung. */
+function openDoc(url) {
+  try {
+    const [head, b64] = url.split(','); const type = head.slice(5).split(';')[0];
+    const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    window.open(URL.createObjectURL(new Blob([a], { type })), '_blank', 'noopener');
+  } catch { toast('Dokumen tidak bisa dibuka.', 'warn'); }
+}
 async function addPhoto(file) {
   if (!file) return;
   const d = D.data;
@@ -1383,9 +1429,9 @@ async function submitForm() {
   const err = [1, 2, 3, 4].map(stepValid).find(Boolean);
   if (err) return toast(err, 'warn');
   const d = D.data; d.distrik = d.distrik || nearestDistrik(d.lat, d.lon).nama; d.ringkasan = ringkas(d, 'id'); d.ringkasanEn = ringkas(d, 'en');
-  const rec = { id: D.id, data: d, photos: D.photos, state: 'antre', updatedAt: Date.now(), version: D.baseVersion ?? null, server: null };
+  const rec = { id: D.id, data: d, photos: D.photos, docs: D.docs || [], state: 'antre', updatedAt: Date.now(), version: D.baseVersion ?? null, server: null };
   await idb.put('mine', rec);
-  await idb.put('outbox', { id: D.id, kind: 'potensi', data: d, photos: D.photos, baseVersion: D.baseVersion ?? null, t: Date.now() });
+  await idb.put('outbox', { id: D.id, kind: 'potensi', data: d, photos: D.photos, docs: D.docs || [], baseVersion: D.baseVersion ?? null, t: Date.now() });
   const id = D.id; LS.set('draft', null); D = null;
   await loadLocal();
   location.hash = `#/pendata/data/${id}`;
@@ -1471,7 +1517,8 @@ function filtered() {
     .sort((a, b) => b.level - a.level || (b.data.nilai || 0) - (a.data.nilai || 0));
 }
 const langToggle = () => `<div class="seg" style="width:auto"><button type="button" data-act="ilang" data-v="id" aria-selected="${S.lang === 'id'}" style="padding:0 12px">ID</button><button type="button" data-act="ilang" data-v="en" aria-selected="${S.lang === 'en'}" style="padding:0 12px">EN</button></div>`;
-const sectorChips = () => `<div class="chips scroll sx-chips">${['Semua', 'Perikanan', 'Perkebunan', 'Pariwisata', 'Pertanian'].map((k) => {
+const SEKTOR_UTAMA = ['Perikanan', 'Perkebunan', 'Pertanian', 'Peternakan', 'Pariwisata', 'Industri & Logistik'];
+const sectorChips = () => `<div class="chips scroll sx-chips">${['Semua', ...SEKTOR_UTAMA].map((k) => {
   const n = k === 'Semua' ? pub().length : pub().filter((p) => p.data.sektor === k).length;
   return `<button type="button" class="chip sx" aria-pressed="${S.f.sektor === k}" data-act="fsek" data-v="${k}" style="--sc:${k === 'Semua' ? 'var(--sun)' : sec(k).c}"><span class="sx-ic">${ic(k === 'Semua' ? 'spark' : sec(k).ic)}</span>${k === 'Semua' ? t('Semua', 'All') : t(k, sec(k).en)}<span class="sx-n">${n}</span></button>`;
 }).join('')}</div>`;
@@ -1492,7 +1539,7 @@ function iMap() {
     <div class="row"><label class="grow" style="position:relative"><span class="sr-only">Cari</span><input class="input" data-act="fq" value="${esc(S.f.q)}" placeholder="${t('Cari komoditas atau distrik', 'Search commodity or district')}" style="padding-left:40px"><span style="position:absolute;left:12px;top:14px;color:var(--muted)">${ic('search')}</span></label>${langToggle()}</div>
     ${sectorChips()}</div>
     <div class="inv-map">${map3dBlock('investor', baseMapSVG(W, H, pins, { fs: 9 }))}
-    <div class="legend">${Object.keys(SECTORS).slice(0, 4).map((k) => `<span><i class="secdot" style="background:${sec(k).c}"></i>${t(k, sec(k).en)}</span>`).join('')}<span>${t('Cincin berdenyut = siap ditawarkan', 'Pulsing ring = ready to offer')}</span></div></div>
+    <div class="legend">${SEKTOR_UTAMA.map((k) => `<span><i class="secdot" style="background:${sec(k).c}"></i>${t(k, sec(k).en)}</span>`).join('')}<span>${t('Cincin berdenyut = siap ditawarkan', 'Pulsing ring = ready to offer')}</span></div></div>
     <div class="inv-list">
     <div class="row between"><div><h2>${list.length} ${t('peluang terverifikasi', 'verified opportunities')}</h2><p class="xs muted">${t('Kabupaten Jayapura · diperbarui', 'Jayapura Regency · updated')} ${S.cacheTime ? dateID(S.cacheTime) : '—'}</p></div><a href="#/investor/daftar" class="small" style="font-weight:700">${t('Lihat semua', 'See all')}</a></div>
     <div class="stack opp-list">${list.slice(0, 8).map((p, i) => i >= 3 ? oppCard(p).replace('<div class="opp"', '<div class="opp more"') : oppCard(p)).join('')}</div>
@@ -1536,7 +1583,8 @@ function iDetail(id) {
       <div class="chips">${(d.infra || []).map((i) => `<span class="badge b-t">${esc(i)}</span>`).join('')}</div></div>
     <div class="mapbox">${baseMapSVG(W, H, `<circle cx="${x}" cy="${y}" r="10" fill="${sec(d.sektor).hex}" stroke="#fff" stroke-width="3"/>`, { labels: false })}</div>
     ${fotoLokasi(d, true)}
-    <p class="xs muted">${t('Sumber: data terverifikasi DPMPTSP Kabupaten Jayapura, diperbarui', 'Source: DPMPTSP Jayapura Regency verified data, updated')} ${dateID(p.updatedAt)}. ${t('Data contoh untuk prototipe.', 'Sample data for the prototype.')}</p>
+    ${d.catatan ? `<div class="card stack-s"><div class="label">${t('Keterangan', 'Details')}</div><p class="small">${esc(d.catatan)}</p></div>` : ''}
+    <p class="xs muted">${d.sumber ? `${t('Sumber data publik', 'Public data source')}: ${esc(d.sumber)}. ` : ''}${t('Diperbarui', 'Updated')} ${dateID(p.updatedAt)}. ${t('Level kesiapan adalah contoh penilaian di prototipe; nilai investasi diisi setelah ada kajian.', 'Readiness level is a prototype assessment; investment value is added once a study exists.')}</p>
     </div><aside class="det-side">
     <div class="card stack-s" style="background:${fin ? 'var(--greenS)' : 'var(--amberS)'};border:0"><div class="row between"><b class="small" style="color:${fin ? 'var(--green)' : 'var(--amberD)'}">${t('Tingkat kesiapan investasi', 'Investment readiness')}</b><b class="small">Level ${p.level} ${t('dari', 'of')} 5</b></div>
       ${meter(p.level)}<span class="xs" style="color:var(--ink2)">${t(LEVELS[p.level], LEVELS_EN[p.level])} · ${esc(d.lahan)}${d.lahan === 'Tanah adat' ? ` · ${t('musyawarah', 'consultation')} ${esc((d.musyawarah || '—').toLowerCase())}` : ''}</span></div>
@@ -1660,7 +1708,7 @@ function aQueue() {
     .sort((a, b) => a.createdAt - b.createdAt);
   return aTop('Antrean verifikasi', `${q.length} data menunggu · ${q.filter((p) => aiChecks(p).some((c) => !c.ok)).length} ditandai AI · ${q.filter((p) => days(p.createdAt) > 5).length} lewat 5 hari`,
     `<button type="button" class="btn sm ghost" data-act="csv">${ic('download')} Ekspor CSV</button>`) + `
-    <div class="chips">${['Semua', 'Ditandai AI', 'Lewat 5 hari', 'Perikanan', 'Perkebunan', 'Pariwisata', 'Pertanian'].map((x) => `<button type="button" class="chip" aria-pressed="${f === x}" data-act="aq" data-v="${x}">${x}</button>`).join('')}</div>
+    <div class="chips">${['Semua', 'Ditandai AI', 'Lewat 5 hari', ...SEKTOR_UTAMA].map((x) => `<button type="button" class="chip" aria-pressed="${f === x}" data-act="aq" data-v="${x}">${x}</button>`).join('')}</div>
     <div class="table-wrap">${queueTable(list)}</div>
     <details class="card flat"><summary style="cursor:pointer;font-weight:700">Data yang sudah diverifikasi (${S.potensi.length - q.length})</summary><div class="table-wrap" style="margin-top:12px"><table class="table"><tbody>
       ${S.potensi.filter((p) => p.status !== 'Menunggu verifikasi').map((p) => `<tr class="click" data-go="#/admin/v/${esc(p.id)}"><td><b>${esc(p.data.nama)}</b></td><td>${esc(p.data.distrik)}</td><td>${statusBadge(p.status)}</td><td>Level ${p.level}</td></tr>`).join('')}</tbody></table></div></details>`;
@@ -1670,8 +1718,8 @@ function aVerify(id) {
   const p = byId(id); if (!p) return aTop('Data tidak ditemukan', '');
   const d = p.data; const checks = aiChecks(p); const bad = checks.filter((c) => !c.ok); const sug = suggestLevel(p, checks);
   const lvSel = verifyPhotos[id + ':lv'] ?? (p.status === 'Terbit' ? p.level : Math.max(sug, 2));
-  if (verifyPhotos[id] === undefined && (S.online || LOCAL)) { verifyPhotos[id] = null; api('/api/potensi/' + encodeURIComponent(id)).then((r) => { verifyPhotos[id] = r.photos || []; rerenderLive(true); }).catch(() => { verifyPhotos[id] = []; }); }
-  const photos = verifyPhotos[id] || [];
+  if (verifyPhotos[id] === undefined && (S.online || LOCAL)) { verifyPhotos[id] = null; api('/api/potensi/' + encodeURIComponent(id)).then((r) => { verifyPhotos[id] = r.photos || []; verifyPhotos[id + ':docs'] = r.docs || []; rerenderLive(true); }).catch(() => { verifyPhotos[id] = []; }); }
+  const photos = verifyPhotos[id] || []; const docs = verifyPhotos[id + ':docs'] || [];
   const W = 420, H = 300; const [x, y] = d.lat != null ? proj(d.lat, d.lon, W, H) : [0, 0];
   const near = d.lat != null ? findDuplicates(d, id).slice(0, 3).map((n) => { const [a, b] = proj(n.p.data.lat, n.p.data.lon, W, H); return `<circle cx="${a}" cy="${b}" r="7" fill="#F2B33D" stroke="#fff" stroke-width="2"/>`; }).join('') : '';
   const fields = [['Sektor', d.sektor], ['Luas / produksi', `${d.luas ? fmtNum(d.luas) + ' ' + d.satuan : '—'}${d.produksi ? ' · ' + d.produksi : ''}`], ['Koordinat', d.lat != null ? `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)} (±${d.akurasi ?? '?'} m)` : '—'],
@@ -1688,6 +1736,9 @@ function aVerify(id) {
           ${fotoLokasi(d, true)}
           <div class="mapbox">${baseMapSVG(W, H, d.lat != null ? `${near}<circle cx="${x}" cy="${y}" r="26" fill="rgba(242,179,61,.12)" stroke="#E0A21E" stroke-dasharray="4 4"/><circle cx="${x}" cy="${y}" r="9" fill="#0E6C72" stroke="#fff" stroke-width="3"/>` : '', { labels: false })}</div></div>
           <p class="xs muted">Titik hijau tua: data ini · titik kuning: data lain di dekatnya · lingkaran: radius cek duplikat</p></div>
+        <div class="card stack-s"><h3>Dokumen pendukung</h3>
+          ${docs.length ? docs.map((f, i) => `<button type="button" class="item" data-act="opendoc" data-id="${esc(id)}" data-i="${i}"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('doc')}</span><span class="grow"><b>${esc(f.name)}</b><br><span class="xs muted">${f.type === 'application/pdf' ? 'PDF' : 'Foto'} · ${fmtNum((f.size || 0) / 1024, 0)} KB</span></span>${ic('chev')}</button>`).join('') : '<p class="small muted">Pendata belum melampirkan dokumen.</p>'}
+          ${d.sumber ? `<p class="xs muted">Sumber data publik: ${esc(d.sumber)}</p>` : ''}</div>
       </div>
       <div class="stack">
         <div class="card hero stack-s"><div class="row between"><b>${ic('spark')} Pemeriksaan Cenra</b><span class="small" style="color:var(--cyan);font-weight:700">${checks.length - bad.length} lolos · ${bad.length} dicek</span></div>
@@ -1976,7 +2027,7 @@ function iVerif() {
     ${kSel('usahaBentuk', 'Bentuk badan usaha', ['PT', 'PT PMA', 'CV', 'Koperasi', 'BUMN/BUMD', 'Lainnya'])}
     <div class="grid2">${kIn('nib', 'NIB', { mode: 'numeric', max: 13, hint: '13 angka dari OSS' })}${kIn('npwp', 'NPWP badan usaha', { mode: 'numeric', max: 20, hint: '15/16 angka' })}</div>
     ${kIn('usahaAlamat', 'Alamat kantor')}${kIn('situs', 'Situs web perusahaan', { req: false, ph: 'mis. perusahaan.co.id' })}`;
-  if (cur === 'Rencana') body = `<div class="field">Sektor yang diminati *<div class="chips">${['Perikanan', 'Perkebunan', 'Pariwisata', 'Pertanian'].map((x) => `<button type="button" class="chip" aria-pressed="${d.sektor.includes(x)}" data-act="ksek" data-v="${x}"><i style="background:${sec(x).c}"></i>${x}</button>`).join('')}</div></div>
+  if (cur === 'Rencana') body = `<div class="field">Sektor yang diminati *<div class="chips">${SEKTOR_UTAMA.map((x) => `<button type="button" class="chip" aria-pressed="${d.sektor.includes(x)}" data-act="ksek" data-v="${x}"><i style="background:${sec(x).c}"></i>${x}</button>`).join('')}</div></div>
     <div class="field">Kisaran nilai investasi *<div class="chips">${['< Rp 10 M', 'Rp 10–20 M', '> Rp 20 M'].map((x) => `<button type="button" class="chip" aria-pressed="${d.nilai === x}" data-act="knil" data-v="${x}">${x}</button>`).join('')}</div></div>
     ${kSel('dana', 'Sumber dana', ['Modal sendiri', 'Pinjaman bank', 'Mitra / investor lain', 'Campuran'])}
     <p class="xs muted">Sumber dana ditanyakan untuk mencegah pencucian uang, sesuai praktik layanan perizinan berusaha.</p>`;
@@ -2243,12 +2294,14 @@ function mount(route) {
   $$('[data-kdoc]').forEach((el) => el.addEventListener('change', (e) => { kycAddDoc(el.dataset.kdoc, e.target.files[0]); }));
   $$('[data-kchk]').forEach((el) => el.addEventListener('change', () => { S.kf[el.dataset.kchk] = el.checked; }));
   const pi = $('#photo-in'); if (pi) pi.onchange = (e) => { addPhoto(e.target.files[0]); e.target.value = ''; };
+  const di = $('#doc-in'); if (di) di.onchange = (e) => { addDoc(e.target.files[0]); e.target.value = ''; };
   $$('[data-f]').forEach((el) => {
     const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
     el.addEventListener(ev, () => {
       const k = el.dataset.f; let v = el.type === 'checkbox' ? el.checked : el.value;
       if (k === 'luas' || k === 'nilai') v = num(v);
       D.data[k] = v; persistDraft();
+      if (k === 'distrik' && $('#kampung-list')) $('#kampung-list').innerHTML = kampungOptions(v);
       if (k === 'nilai' && $('#nilai-fmt')) $('#nilai-fmt').textContent = v ? rp(v) : 'Boleh dikosongkan kalau belum tahu';
       if (k === 'setuju') rerender();
     });
@@ -2361,6 +2414,8 @@ document.addEventListener('click', async (e) => {
     case 'lahan': D.data.lahan = v; persistDraft(); rerender(); break;
     case 'musy': D.data.musyawarah = v; persistDraft(); rerender(); break;
     case 'lang': D.lang = v; rerender(); break;
+    case 'opendoc': { const f = (verifyPhotos[id + ':docs'] || [])[+el.dataset.i]; if (f) openDoc(f.url); break; }
+    case 'rmdoc': D.docs.splice(+el.dataset.i, 1); rerender(); break;
     case 'rmphoto': { const i = +el.dataset.i; D.photos.splice(i, 1); if (D.data.fotoMeta) D.data.fotoMeta.splice(i, 1); D.data.lokasiFoto = D.data.fotoMeta?.at(-1)?.alamat || ''; persistDraft(); rerender(); break; }
     case 'mic': {
       if (recog) { recog.stop(); recog = null; return; }
@@ -2384,7 +2439,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'submit': submitForm(); break;
-    case 'conflict-mine': { const m = await idb.get('mine', id); await idb.put('outbox', { id, kind: 'potensi', data: m.data, photos: m.photos, force: true, t: Date.now() }); m.state = 'antre'; m.conflict = null; await idb.put('mine', m); await loadLocal(); sync(true); rerender(); break; }
+    case 'conflict-mine': { const m = await idb.get('mine', id); await idb.put('outbox', { id, kind: 'potensi', data: m.data, photos: m.photos, docs: m.docs || [], force: true, t: Date.now() }); m.state = 'antre'; m.conflict = null; await idb.put('mine', m); await loadLocal(); sync(true); rerender(); break; }
     case 'conflict-server': { const m = await idb.get('mine', id); if (m.conflict) { m.data = m.conflict.data; m.version = m.conflict.version; m.server = { status: m.conflict.status, level: m.conflict.level, catatan: m.conflict.catatan }; } m.state = 'terkirim'; m.conflict = null; await idb.put('mine', m); await loadLocal(); rerender(); break; }
     case 'sync-now': sync(true); break;
     case 'reset-demo':
@@ -2430,7 +2485,7 @@ document.addEventListener('click', async (e) => {
       for (const [pid, lv] of list) { const p = byId(pid); await adminAction(`/api/potensi/${encodeURIComponent(pid)}/level`, { level: lv }, () => { p.level = lv; }); }
       toast(a === 'lvl' ? `Level diubah ke ${v}` : `${list.length} data naik level sesuai saran Cenra`, 'ok'); rerender(); break;
     }
-    case 'ex-sample': runExtract('Kajian_Kelayakan_Keramba_Nila_Asei.txt', CONTOH_DOK); break;
+    case 'ex-sample': runExtract('Contoh_Kajian_Keramba_Nila_Sentani.txt', CONTOH_DOK); break;
     case 'ex-reset': EX.stage = 'idle'; rerender(); break;
     case 'ex-save': {
       const pid = $('#ex-target').value; const p = byId(pid); const fields = {};

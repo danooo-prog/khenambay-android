@@ -14,21 +14,21 @@
   // ---------- daftar tempat untuk mode tanpa sinyal (Kabupaten Jayapura, perkiraan titik tengah) ----------
   const KAMPUNG = [
     ['Sentani Kota', 'Sentani', -2.566, 140.513], ['Hinekombe', 'Sentani', -2.574, 140.494], ['Dobonsolo', 'Sentani', -2.571, 140.505],
-    ['Ifar Besar', 'Sentani', -2.583, 140.52], ['Yobeh', 'Sentani', -2.584, 140.505], ['Hobong', 'Sentani', -2.588, 140.538],
+    ['Ifar Besar', 'Sentani', -2.583, 140.52], ['Yobeh', 'Sentani', -2.584, 140.505], ['Hobong', 'Sentani', -2.588, 140.538], ['Yoboi', 'Sentani', -2.586, 140.477], ['Yahim', 'Sentani', -2.571, 140.500],
     ['Asei Besar', 'Sentani Timur', -2.612, 140.585], ['Ayapo', 'Sentani Timur', -2.627, 140.632], ['Nolokla', 'Sentani Timur', -2.588, 140.596],
     ['Doyo Baru', 'Waibu', -2.565, 140.445], ['Doyo Lama', 'Waibu', -2.600, 140.400], ['Sosiri', 'Waibu', -2.638, 140.386],
     ['Ebungfauw', 'Ebungfauw', -2.656, 140.440], ['Simporo', 'Ebungfauw', -2.648, 140.462], ['Babrongko', 'Ebungfauw', -2.637, 140.478],
     ['Dosay', 'Sentani Barat', -2.556, 140.370], ['Maribu', 'Sentani Barat', -2.541, 140.350], ['Waibron', 'Sentani Barat', -2.575, 140.338],
-    ['Depapre', 'Depapre', -2.480, 140.370], ['Tablanusu', 'Depapre', -2.445, 140.290], ['Tablasupa', 'Depapre', -2.458, 140.318], ['Kendate', 'Depapre', -2.468, 140.352],
+    ['Depapre', 'Depapre', -2.480, 140.370], ['Tablanusu', 'Depapre', -2.445, 140.290], ['Tablasupa', 'Depapre', -2.458, 140.318], ['Kendate', 'Depapre', -2.468, 140.352], ['Waiya', 'Depapre', -2.476, 140.362],
     ['Kampung Harapan', 'Sentani Timur', -2.596, 140.572], ['Yongsu Spari', 'Ravenirara', -2.430, 140.450], ['Ormu Wari', 'Ravenirara', -2.448, 140.488],
     ['Demta', 'Demta', -2.380, 140.130], ['Yaugapsa', 'Demta', -2.402, 140.168],
     ['Yokari', 'Yokari', -2.360, 139.950], ['Meukisi', 'Yokari', -2.338, 139.912],
     ['Sabron Yaru', 'Kemtuk', -2.620, 140.270], ['Mamda', 'Kemtuk', -2.600, 140.233], ['Sekori', 'Kemtuk', -2.646, 140.250],
-    ['Hyansip', 'Kemtuk Gresi', -2.710, 140.220], ['Bring', 'Kemtuk Gresi', -2.692, 140.195],
+    ['Hyansip', 'Kemtuk Gresi', -2.710, 140.220], ['Bring', 'Kemtuk Gresi', -2.692, 140.195], ['Yanbra', 'Kemtuk Gresi', -2.672, 140.212],
     ['Bundru', 'Gresi Selatan', -2.860, 140.240], ['Iwon', 'Gresi Selatan', -2.832, 140.262],
     ['Genyem', 'Nimboran', -2.640, 140.160], ['Imsar', 'Nimboran', -2.660, 140.130], ['Singgri', 'Nimboran', -2.628, 140.142],
     ['Benyom', 'Nimbokrang', -2.700, 139.980], ['Nimbokrang', 'Nimbokrang', -2.684, 140.010],
-    ['Karya Bumi', 'Namblong', -2.610, 140.070], ['Sanggai', 'Namblong', -2.596, 140.086],
+    ['Karya Bumi', 'Namblong', -2.610, 140.070], ['Sanggai', 'Namblong', -2.596, 140.086], ['Sumbe', 'Namblong', -2.603, 140.098], ['Hanggai Hamong', 'Namblong', -2.618, 140.060],
     ['Garusa', 'Unurum Guay', -2.920, 139.720], ['Sawoy', 'Kaureh', -3.050, 139.820], ['Lapua', 'Kaureh', -3.030, 139.860],
     ['Kamikaro', 'Airu', -3.100, 140.060], ['Bumi Sahaja', 'Yapsi', -2.960, 139.950], ['Taqwa Bangun', 'Yapsi', -2.945, 139.975],
   ];
@@ -236,5 +236,5 @@
     }
   }
 
-  window.KStamp = { stamp, reverse, offlinePlace, alamatText, startCompass };
+  window.KStamp = { stamp, reverse, offlinePlace, alamatText, startCompass, kampung: KAMPUNG };
 })();
