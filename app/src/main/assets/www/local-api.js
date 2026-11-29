@@ -166,11 +166,23 @@
     await save();
   }
 
+  /** Versi 2 -> 3: tambahkan data potensi baru tanpa menghapus akun, kata sandi, sesi, atau data yang sudah diisi. */
+  async function upgrade() {
+    const t = now();
+    SEED_POTENSI().forEach(([status, level, age, data], i) => {
+      const id = 'seed-' + String(i + 1).padStart(2, '0');
+      if (!DB.potensi.some((p) => p.id === id)) DB.potensi.push({ id, data, version: 1, status, level, catatan: null, created_at: t - age, updated_at: t - age, updated_by: 'seed' });
+    });
+    DB.v = 3;
+    await save();
+  }
+
   async function init() {
     let k = await kvGet('kv', 'key');
     if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await kvPut('kv', 'key', k); }
     key = k;
     DB = await kvGet('kv', 'db');
+    if (DB && DB.v === 2) await upgrade();      // pembaruan aplikasi: akun, kata sandi, dan data yang sudah diisi tetap ada
     if (!DB || DB.v !== 3) await install();   // versi 3: 22 data potensi nyata (versi 1 berisi data contoh fiktif)
   }
   const boot = () => ready || (ready = init());
