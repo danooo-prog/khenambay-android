@@ -876,7 +876,6 @@ function endScene() {
     ${stilts(860, 640)}${stilts(1120, 652)}
     <path d="${ridge(W, 760, 40, 6.6, 16)}" fill="${SC.deep}"/>${palm(1360, 820, 1)}${palm(40, 820, .8)}</svg>`;
 }
-const SOC = ['IG', 'YT', 'WA'];
 
 // Halaman awal sinematik: hero pemandangan Sentani + judul raksasa, kartu kecil, alur bertimeline, fitur, lalu pilih peran.
 function vStart() {
@@ -888,7 +887,6 @@ function vStart() {
     <img class="sky l-photo" src="img/foto/sentani-hero.jpg" alt="Bukit-bukit hijau di tepi Danau Sentani, Kabupaten Jayapura" fetchpriority="high" decoding="async"><div class="l-tint" aria-hidden="true"></div>
     <h1 id="l-h1" class="l-giant">Khenambay</h1>${window.KPapua ? KPapua.flock(3) : ''}
     <div class="l-wrap"><header class="l-nav"><a class="l-brand" href="#/"><img src="icons/logo-cenderawasih.png" alt="">Khenambay</a>${navLinks}<button type="button" class="l-pill" data-scroll="l-jalur">Mulai</button></header></div>
-    <div class="l-social" aria-hidden="true">${SOC.map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="l-stage"><div class="l-wrap">
       <div><p class="l-intro">Satu data, sejuta peluang investasi. Potensi kampung di <b>Kabupaten Jayapura</b> dicatat pendata, diverifikasi DPMPTSP, lalu tampil untuk investor.</p>
         <div class="l-cards">${cards.map(([k, t, h]) => `<a class="l-card" href="#" ${h === 'cenra' ? 'data-open-cenra="chat"' : h ? `data-go="${h}"` : 'data-scroll="l-fitur"'}>${miniScene(k)}<span>${t}</span></a>`).join('')}</div>

@@ -11,8 +11,8 @@ android {
         applicationId = "id.khenambay.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.8"
+        versionCode = 12
+        versionName = "2.9"
     }
 
     // Kunci tanda tangan tetap (ikut di repo) supaya APK baru dari GitHub bisa dipasang menimpa versi lama
