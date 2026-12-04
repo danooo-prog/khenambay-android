@@ -386,3 +386,16 @@ body.has-action.no-nav .cenra-fab { bottom: calc(88px + var(--safe-b)); }
 .wave.live i { animation: none; height: 6px; transition: height .09s linear; }
 .mic-status { margin: 0; min-height: 1.4em; }
 .mic[aria-pressed="true"] { outline: 3px solid rgba(255,255,255,.35); outline-offset: 4px; }
+
+/* Peta satelit di langkah Lokasi pendata */
+.gps { height: 240px; }
+.gps .gps-sat { position: absolute; inset: 0; z-index: 1; background: transparent; opacity: 0; transition: opacity .35s ease; }
+.gps.sat-ok .gps-sat { opacity: 1; }
+.gps.sat-ok > svg.map, .gps.sat-ok > .pulse { visibility: hidden; }
+.gps .acc { z-index: 2; }
+.gps .gps-sat .leaflet-control-attribution { font-size: 9px; background: rgba(15,20,8,.55); color: #ECE2CE; }
+.gps .gps-sat .leaflet-control-attribution a { color: #F2B635; }
+.gps .gps-sat .leaflet-control-zoom a { width: 34px; height: 34px; line-height: 34px; }
+.gps-pin { background: none; border: 0; }
+.gps-pin .pulse { left: 50%; top: 50%; }
+@media (prefers-reduced-motion: reduce) { .gps .gps-sat { transition: none; } }
