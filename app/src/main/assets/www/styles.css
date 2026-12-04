@@ -381,3 +381,8 @@ body.has-action.no-nav .cenra-fab { bottom: calc(88px + var(--safe-b)); }
 .tb-kv b { overflow-wrap: anywhere; }
 .kv > div { min-width: 0; }
 .kv small, .kv b { overflow-wrap: anywhere; }
+
+/* Rekam suara pendata */
+.wave.live i { animation: none; height: 6px; transition: height .09s linear; }
+.mic-status { margin: 0; min-height: 1.4em; }
+.mic[aria-pressed="true"] { outline: 3px solid rgba(255,255,255,.35); outline-offset: 4px; }

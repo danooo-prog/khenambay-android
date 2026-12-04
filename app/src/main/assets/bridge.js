@@ -1,7 +1,7 @@
 /* Jembatan Khenambay Android.
    Dijalankan di setiap halaman sebelum app.js. Menyediakan:
    - navigator.geolocation dari GPS HP (WebView memblokir GPS di alamat http biasa seperti 10.0.2.2 atau IP WiFi)
-   - webkitSpeechRecognition dari pengenal suara bawaan HP (WebView tidak punya fitur ini)
+   - webkitSpeechRecognition dari pengenal suara bawaan HP (milik WebView tidak berfungsi)
    Semua pemanggilan diteruskan ke objek KhenambayNative milik aplikasi. */
 (function () {
   if (window.__khBridge) return;
@@ -39,7 +39,9 @@
   }
 
   // ---------- Suara ----------
-  if (!window.SpeechRecognition && !window.webkitSpeechRecognition && N.speechAvailable()) {
+  // Selalu pakai pengenal suara HP. Sebagian versi WebView punya webkitSpeechRecognition,
+  // tetapi tidak pernah merekam (tanpa pesan galat), sehingga tombol mikrofon tampak tidak berfungsi.
+  if (N.speechAvailable && N.speechAvailable()) {
     var active = null;
     function KhSR() { this.lang = 'id-ID'; this.interimResults = false; this.continuous = false; this.onresult = null; this.onend = null; this.onerror = null; this.onstart = null; }
     KhSR.prototype.start = function () { active = this; this._final = []; N.speechStart(this.lang || 'id-ID', !!this.interimResults, !!this.continuous); };
@@ -55,6 +57,7 @@
         if (r.onresult) r.onresult({ resultIndex: list.length - 1, results: list });
         return;
       }
+      if (type === 'level') { if (typeof window.__khMicLevel === 'function') window.__khMicLevel(parseFloat(text) || 0); return; }
       if (type === 'error') { if (r.onerror) r.onerror({ error: err }); return; }
       if (type === 'end') { active = null; if (r.onend) r.onend({}); }
     };

@@ -686,17 +686,64 @@ async function askCenra(text) {
 // Dibaca saat dipakai (bukan saat halaman dimuat) agar aplikasi Android bisa menyediakan pengenal suara bawaan HP.
 const srClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 const IN_APP = /KhenambayAndroid/.test(navigator.userAgent);
-function listen(onText, btn, lang = 'id-ID') {
+const MIC_ERR = {
+  'not-allowed': 'Izin mikrofon belum diberikan. Izinkan mikrofon untuk Khenambay di pengaturan HP, lalu coba lagi.',
+  'service-not-allowed': 'Pengenal suara di HP ini tidak bisa dipakai. Pasang atau perbarui aplikasi Google, atau ketik ceritanya.',
+  'network': 'Pengenal suara butuh sinyal internet. Coba lagi saat ada sinyal, atau ketik ceritanya.',
+  'audio-capture': 'Mikrofon sedang dipakai aplikasi lain atau tidak terdeteksi. Tutup aplikasi itu, lalu coba lagi.',
+  'language-not-supported': 'Pengenal suara HP belum mendukung bahasa ini. Perbarui aplikasi Google, atau ketik ceritanya.',
+  'busy': 'Pengenal suara sedang sibuk. Ketuk mikrofon sekali lagi.',
+  'no-speech': 'Suara belum terdengar. Dekatkan HP ke mulut, lalu ketuk mikrofon dan mulai bicara.',
+};
+/**
+ * Rekam suara jadi teks. Di aplikasi Android memakai pengenal suara bawaan HP (lewat bridge.js),
+ * di browser memakai Web Speech API. Hasil akhir tiap kalimat digabung; kalimat yang dikirim ulang
+ * oleh Chrome Android (hasil bertumpuk) tidak ditulis dua kali.
+ */
+function listen(onText, btn, lang = 'id-ID', onState) {
   const SR = srClass();
   if (!SR) { toast('Perangkat ini belum mendukung rekam suara. Silakan ketik saja.', 'warn'); return null; }
-  if (!navigator.onLine) toast('Pengenalan suara browser butuh internet. Saat offline, ketik ceritanya.', 'warn');
+  if (!IN_APP && !navigator.onLine) toast('Pengenalan suara di browser butuh internet. Saat offline, ketik ceritanya.', 'warn');
   const r = new SR(); r.lang = lang; r.interimResults = true; r.continuous = true;
-  let finalText = '';
-  r.onresult = (e) => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t + ' '; else interim += t; } onText(finalText + interim, false); };
-  r.onend = () => { btn?.classList.remove('rec'); onText(finalText, true); };
-  r.onerror = (e) => { if (e.error !== 'aborted') toast('Rekaman suara berhenti: ' + e.error, 'warn'); };
-  btn?.classList.add('rec'); r.start();
+  const finals = []; let lastErr = '';
+  const norm = (x) => x.toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, ' ').trim();
+  const text = (interim = '') => (finals.join(' ') + (interim ? ' ' + interim : '')).replace(/\s+/g, ' ').trim();
+  r.onstart = () => onState && onState('listening');
+  r.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = (e.results[i][0].transcript || '').trim(); if (!t) continue;
+      if (e.results[i].isFinal) {
+        const last = finals[finals.length - 1];
+        if (last && norm(t).startsWith(norm(last))) finals[finals.length - 1] = t;   // hasil bertumpuk: ganti, jangan tambah
+        else if (!last || !norm(last).endsWith(norm(t))) finals.push(t);
+      } else interim += (interim ? ' ' : '') + t;
+    }
+    onText(text(interim), false);
+  };
+  r.onerror = (e) => { lastErr = e.error || ''; };
+  r.onend = () => {
+    btn?.classList.remove('rec'); btn?.setAttribute('aria-pressed', 'false');
+    window.__khMicLevel = null;
+    const out = text();
+    if (lastErr && lastErr !== 'aborted' && !(lastErr === 'no-speech' && out)) toast(MIC_ERR[lastErr] || 'Rekaman suara berhenti. Coba lagi, atau ketik ceritanya.', 'warn');
+    onState && onState('done', out);
+    onText(out, true);
+  };
+  btn?.classList.add('rec'); btn?.setAttribute('aria-pressed', 'true');
+  try { r.start(); } catch (x) { btn?.classList.remove('rec'); toast(MIC_ERR.busy, 'warn'); return null; }
   return r;
+}
+/** Tinggi batang gelombang mengikuti keras suara (dikirim aplikasi Android). */
+function micLevel(wave) {
+  const bars = wave ? [...wave.querySelectorAll('i')] : [];
+  const k = [0.45, 0.7, 0.9, 1, 0.8, 1, 0.9, 0.7, 0.45];
+  return (db) => {
+    if (!wave || !wave.isConnected) return;
+    const v = Math.max(0, Math.min(1, (db + 2) / 12));
+    wave.classList.add('live');
+    bars.forEach((b, i) => { b.style.height = (6 + v * 28 * k[i % k.length] * (0.75 + Math.random() * 0.5)).toFixed(1) + 'px'; });
+  };
 }
 
 // =====================================================================
@@ -1298,7 +1345,8 @@ function step2() {
     <div class="sector-grid">${Object.keys(SECTORS).map((k) => `<button type="button" class="sector" aria-pressed="${d.sektor === k}" data-act="sektor" data-v="${k}">${secIcon(k, 38)}${k}</button>`).join('')}</div>
     <div class="card stack" style="text-align:center">
       <b>Ceritakan potensinya</b><p class="small muted">Bicara atau ketik seperti bercerita. Cenra mengubahnya menjadi isian formulir.</p>
-      ${srClass() ? `<button type="button" class="mic" id="mic" data-act="mic" aria-label="Rekam suara">${ic('mic')}</button><div class="wave" id="wave" hidden>${Array.from({ length: 9 }, (_, i) => `<i style="animation-delay:${i * 0.09}s"></i>`).join('')}</div>` : ''}
+      ${srClass() ? `<button type="button" class="mic" id="mic" data-act="mic" aria-pressed="false" aria-label="Rekam suara">${ic('mic')}</button><div class="wave" id="wave" hidden>${Array.from({ length: 9 }, (_, i) => `<i style="animation-delay:${i * 0.09}s"></i>`).join('')}</div>
+      <p class="xs muted mic-status" id="mic-status" aria-live="polite">Ketuk mikrofon, lalu bicara. Ketuk lagi untuk berhenti.</p>` : ''}
       <label class="field" style="text-align:left"><span class="sr-only">Cerita potensi</span><textarea id="story" placeholder="Contoh: Kebun kakao rakyat di Kampung Genyem seluas 300 hektar, produksi 120 ton per tahun. Jalan aspal dan listrik PLN ada. Tanah adat Ondoafi Genyem, musyawarah sedang berjalan. Narahubung koperasi petani kakao.">${esc(D.story)}</textarea></label>
       <button type="button" class="btn dark" data-act="parse">${ic('spark')} Isi otomatis dengan Cenra</button>
       <div id="parse-msg"></div>
@@ -2536,11 +2584,25 @@ document.addEventListener('click', async (e) => {
     case 'rmdoc': D.docs.splice(+el.dataset.i, 1); rerender(); break;
     case 'rmphoto': { const i = +el.dataset.i; D.photos.splice(i, 1); if (D.data.fotoMeta) D.data.fotoMeta.splice(i, 1); D.data.lokasiFoto = D.data.fotoMeta?.at(-1)?.alamat || ''; persistDraft(); rerender(); break; }
     case 'mic': {
-      if (recog) { recog.stop(); recog = null; return; }
+      if (recog) { const st0 = $('#mic-status'); if (st0) st0.textContent = 'Menyelesaikan rekaman…'; recog.stop(); recog = null; return; }
       const base = $('#story').value ? $('#story').value.trim() + ' ' : '';
-      $('#wave').hidden = false;
-      recog = listen((txt, done) => { const st = $('#story'); if (st) { st.value = base + txt; D.story = st.value; } if (done) { recog = null; const w = $('#wave'); if (w) w.hidden = true; persistDraft(); if (txt.trim()) $('[data-act="parse"]')?.click(); } }, el);
-      if (!recog) $('#wave').hidden = true;
+      const wave = $('#wave'); const ms = $('#mic-status');
+      wave.hidden = false; wave.classList.remove('live');
+      if (ms) ms.textContent = 'Menyiapkan mikrofon…';
+      if (IN_APP) window.__khMicLevel = micLevel(wave);
+      recog = listen((txt, done) => {
+        const st = $('#story'); if (st) { st.value = (base + txt).trim(); D.story = st.value; }
+        if (done) {
+          recog = null; const w = $('#wave'); if (w) { w.hidden = true; w.classList.remove('live'); }
+          persistDraft();
+          if (txt.trim()) $('[data-act="parse"]')?.click();
+        }
+      }, el, 'id-ID', (state, out) => {
+        const m = $('#mic-status'); if (!m) return;
+        m.textContent = state === 'listening' ? 'Mendengarkan… ceritakan potensinya. Ketuk mikrofon lagi untuk berhenti.'
+          : out ? 'Rekaman selesai. Cenra mengisi formulir dari cerita Anda.' : 'Ketuk mikrofon, lalu bicara. Ketuk lagi untuk berhenti.';
+      });
+      if (!recog) { wave.hidden = true; if (ms) ms.textContent = 'Ketuk mikrofon, lalu bicara. Ketuk lagi untuk berhenti.'; }
       break;
     }
     case 'parse': {
