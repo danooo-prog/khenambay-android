@@ -170,6 +170,9 @@ const LOCAL = !!window.KLocal;
 const DEFAULT_SERVER = 'https://khenambay.my.id';   // website resmi; aplikasi langsung tersambung ke sini
 let SERVER = LOCAL ? ((s) => (s === 'local' ? '' : s || DEFAULT_SERVER))(LS.get('server')) : '';
 const useLocal = () => LOCAL && !SERVER;
+/** Alamat foto banner kawasan (dipasang admin di website). Kosong bila belum ada foto. */
+const bannerSrc = (p) => (p && p.banner && !useLocal() ? apiUrl('/api/potensi/' + encodeURIComponent(p.id) + '/banner?v=' + Math.round(p.banner)) : '');
+const bannerBg = (p, base) => { const u = bannerSrc(p); return u ? `background:linear-gradient(180deg,rgba(15,20,8,0) 45%,rgba(15,20,8,.72)),url('${u}') center/cover no-repeat,${base}` : `background:${base}`; };
 async function api(path, opts = {}) {
   if (useLocal()) {
     try { return await window.KLocal.request(path, { method: opts.method, body: opts.body, token: opts.noAuth ? '' : S.auth?.token }); }
@@ -1575,7 +1578,7 @@ const sectorChips = () => `<div class="chips scroll sx-chips">${['Semua', ...SEK
 }).join('')}</div>`;
 function oppCard(p) {
   const sv = S.saved.includes(p.id);
-  return `<div class="opp">${secIcon(p.data.sektor, 52)}
+  return `<div class="opp">${bannerSrc(p) ? `<img class="opp-thumb" src="${bannerSrc(p)}" alt="" width="52" height="52" loading="lazy" decoding="async" style="width:52px;height:52px;min-width:52px;max-width:52px;border-radius:14px;object-fit:cover;flex:none">` : secIcon(p.data.sektor, 52)}
     <button type="button" class="open" data-go="#/investor/p/${esc(p.id)}"><span class="xs muted">${esc(t(p.data.sektor, sec(p.data.sektor).en))} · ${esc(p.data.distrik)}</span><b>${esc(p.data.nama)}</b>${meter(p.level)}
       <span class="row between small"><b style="color:var(--teal)">${rp(p.data.nilai)}</b><span class="xs" style="font-weight:700;color:${p.level >= 4 ? 'var(--green)' : 'var(--amberD)'}">Level ${p.level} · ${t(LEVELS[p.level], LEVELS_EN[p.level])}</span></span></button>
     <button type="button" class="save" aria-pressed="${sv}" data-act="save" data-id="${esc(p.id)}" aria-label="${sv ? 'Hapus dari disimpan' : 'Simpan peluang'}">${ic('save')}</button></div>`;
@@ -1628,7 +1631,7 @@ function iDetail(id) {
     <div class="head"><a class="back" href="#/investor/daftar" aria-label="Kembali">${ic('back')}</a><div class="grow"></div>${langToggle()}
       <button type="button" class="save" aria-pressed="${sv}" data-act="save" data-id="${esc(id)}" aria-label="${t('Simpan', 'Save')}">${ic('save')}</button></div>
     <div class="det-grid"><div class="det-main">
-    <div class="photo-hero" style="background:linear-gradient(135deg,#2A3410,${sec(d.sektor).hex})"><span class="badge">${esc(t(d.sektor, sec(d.sektor).en))} · ${esc(d.distrik)}</span><span class="badge" style="background:rgba(46,158,98,.9)">✓ ${t('Terverifikasi DPMPTSP', 'Verified by DPMPTSP')}</span></div>
+    <div class="photo-hero${p.banner ? ' has-photo' : ''}" style="${bannerBg(p, `linear-gradient(135deg,#2A3410,${sec(d.sektor).hex})`)}"${p.banner ? ` role="img" aria-label="${esc(t('Foto kawasan', 'Site photo'))}: ${esc(d.nama)}"` : ''}><span class="badge">${esc(t(d.sektor, sec(d.sektor).en))} · ${esc(d.distrik)}</span><span class="badge" style="background:rgba(46,158,98,.9)">✓ ${t('Terverifikasi DPMPTSP', 'Verified by DPMPTSP')}</span></div>
     <h1>${esc(d.nama)}</h1>
     <div class="card stack-s"><div class="label">${t('Ringkasan', 'Summary')}</div><p class="small">${esc(ringkas(d, S.lang))}</p>
       <div class="chips">${(d.infra || []).map((i) => `<span class="badge b-t">${esc(i)}</span>`).join('')}</div></div>
@@ -1700,7 +1703,7 @@ function iSaved() {
 // =====================================================================
 const ANAV = [['#/admin', 'home', 'Ringkasan', 'Kerja hari ini'], ['#/admin/antrean', 'inbox', 'Antrean verifikasi', 'Kerja hari ini'], ['#/admin/investor', 'idcard', 'Verifikasi investor', 'Kerja hari ini'],
   ['#/admin/minat', 'users', 'Minat investor', 'Kerja hari ini'], ['#/admin/peta', 'map', 'Peta persebaran', 'Data & peta'], ['#/admin/kesiapan', 'star', 'Tingkat kesiapan', 'Data & peta'],
-  ['#/admin/ekstraksi', 'doc', 'Ekstraksi dokumen AI', 'Data & peta'], ['#/admin/keamanan', 'shield', 'Keamanan', 'Sistem']];
+  ['#/admin/ekstraksi', 'doc', 'Ekstraksi dokumen AI', 'Data & peta'], ['#/admin/banner', 'cam', 'Foto kawasan', 'Data & peta'], ['#/admin/keamanan', 'shield', 'Keamanan', 'Sistem']];
 function adminShell(route, inner) {
   const q = S.potensi.filter((p) => p.status === 'Menunggu verifikasi').length; const mi = S.minat.filter((m) => m.status === 'Baru').length; const kq = (S.akyc || []).filter((x) => x.status === 'Menunggu').length; if (!S.akyc) loadAkyc();
   const base = route.split('/').slice(0, 3).join('/').replace(/^#\/admin\/v$/, '#/admin/antrean');
@@ -1765,6 +1768,42 @@ function aQueue() {
       ${S.potensi.filter((p) => p.status !== 'Menunggu verifikasi').map((p) => `<tr class="click" data-go="#/admin/v/${esc(p.id)}"><td><b>${esc(p.data.nama)}</b></td><td>${esc(p.data.distrik)}</td><td>${statusBadge(p.status)}</td><td>Level ${p.level}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 let verifyPhotos = {};
+/** Kartu pengatur foto banner satu kawasan (dipakai di halaman Foto kawasan dan halaman verifikasi). */
+function bannerCtl(p, big) {
+  const d = p.data; const u = bannerSrc(p);
+  return `<div class="card bn-card${big ? ' big' : ''}">
+    <div class="bn-img" style="${bannerBg(p, `linear-gradient(135deg,#2A3410,${sec(d.sektor).hex})`)}">${u ? '' : `<span class="small">${ic('cam')} Belum ada foto</span>`}</div>
+    ${big ? '' : `<div class="bn-txt"><b>${esc(d.nama)}</b><small class="muted">${esc(d.sektor)} · ${esc(d.distrik)} · ${esc(p.status)}</small></div>`}
+    <div class="row wrap" style="gap:8px"><label class="btn sm bn-pick">${ic('upload')} ${u ? 'Ganti foto' : 'Pasang foto'}<input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-banner-file="${esc(p.id)}"></label>
+      ${u ? `<button type="button" class="btn ghost sm" data-act="banner-del" data-id="${esc(p.id)}">Hapus</button>` : ''}</div></div>`;
+}
+function aBanner() {
+  const items = [...S.potensi].sort((a, b) => (a.status === 'Terbit' ? 0 : 1) - (b.status === 'Terbit' ? 0 : 1) || a.data.nama.localeCompare(b.data.nama));
+  const n = items.filter((p) => p.banner).length;
+  return aTop('Foto kawasan', `Foto ini tampil sebagai banner di halaman peluang investor. ${n} dari ${items.length} kawasan sudah punya foto.`) + `
+    ${cenraTip('Pakai foto mendatar (landscape) yang jelas menunjukkan kawasannya. Foto otomatis dikecilkan sebelum diunggah. Gunakan foto milik sendiri atau yang sudah diizinkan pemiliknya.', 'menyapa', true)}
+    <div class="bn-grid">${items.map((p) => bannerCtl(p)).join('')}</div>`;
+}
+async function bannerUpload(id, file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return toast('Pilih foto JPG, PNG, atau WebP.', 'warn');
+  const p = byId(id); if (!p) return;
+  toast('Mengunggah foto…', 'ok', 1500);
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const r = await api('/api/potensi/' + encodeURIComponent(id) + '/banner', { method: 'POST', body: { foto: c.toDataURL('image/jpeg', 0.85) }, timeout: 30000 });
+    p.banner = r.banner; toast('Foto banner dipasang', 'ok'); rerender();
+  } catch (x) { toast(x.message || 'Foto gagal diunggah', 'warn'); }
+}
+async function bannerDelete(id) {
+  const p = byId(id); if (!p || !confirm('Hapus foto banner untuk "' + p.data.nama + '"?')) return;
+  try { await api('/api/potensi/' + encodeURIComponent(id) + '/banner', { method: 'POST', body: { hapus: true } }); p.banner = null; toast('Foto banner dihapus', 'ok'); rerender(); }
+  catch (x) { toast(x.message || 'Gagal menghapus foto', 'warn'); }
+}
 function aVerify(id) {
   const p = byId(id); if (!p) return aTop('Data tidak ditemukan', '');
   const d = p.data; const checks = aiChecks(p); const bad = checks.filter((c) => !c.ok); const sug = suggestLevel(p, checks);
@@ -1787,6 +1826,7 @@ function aVerify(id) {
           ${fotoLokasi(d, true)}
           <div class="mapbox">${baseMapSVG(W, H, d.lat != null ? `${near}<circle cx="${x}" cy="${y}" r="26" fill="rgba(242,179,61,.12)" stroke="#E0A21E" stroke-dasharray="4 4"/><circle cx="${x}" cy="${y}" r="9" fill="#0E6C72" stroke="#fff" stroke-width="3"/>` : '', { labels: false })}</div></div>
           <p class="xs muted">Titik hijau tua: data ini · titik kuning: data lain di dekatnya · lingkaran: radius cek duplikat</p></div>
+        <div class="stack-s"><h3>Foto banner kawasan</h3><p class="xs muted">Tampil di bagian atas halaman peluang setelah terbit.</p>${bannerCtl(p, true)}</div>
         <div class="card stack-s"><h3>Dokumen pendukung</h3>
           ${docs.length ? docs.map((f, i) => `<button type="button" class="item" data-act="opendoc" data-id="${esc(id)}" data-i="${i}"><span class="ic" style="background:var(--soft);color:var(--teal)">${ic('doc')}</span><span class="grow"><b>${esc(f.name)}</b><br><span class="xs muted">${f.type === 'application/pdf' ? 'PDF' : 'Foto'} · ${fmtNum((f.size || 0) / 1024, 0)} KB</span></span>${ic('chev')}</button>`).join('') : '<p class="small muted">Pendata belum melampirkan dokumen.</p>'}
           ${d.sumber ? `<p class="xs muted">Sumber data publik: ${esc(d.sumber)}</p>` : ''}</div>
@@ -2273,7 +2313,7 @@ const ROUTES = [
   [/^#\/?$/, vStart], [/^#\/masuk\/(\w+)(?:\?.*)?$/, vLogin], [/^#\/daftar(?:\?.*)?$/, vRegister], [/^#\/lupa\/(\w+)$/, vLupa], [/^#\/server$/, vServer], [/^#\/pendata$/, pHome], [/^#\/pendata\/baru$/, () => pForm(null)], [/^#\/pendata\/ubah\/(.+)$/, pForm], [/^#\/pendata\/data(\?.*)?$/, pRiwayat],
   [/^#\/pendata\/data\/([^?]+)$/, pDetail], [/^#\/pendata\/notif$/, pNotif], [/^#\/pendata\/profil$/, pProfil],
   [/^#\/investor$/, iMap], [/^#\/investor\/daftar$/, iList], [/^#\/investor\/p\/(.+)$/, iDetail], [/^#\/investor\/minat\/(.+)$/, iMinat], [/^#\/investor\/terkirim\/(.+)$/, iSent], [/^#\/investor\/disimpan$/, iSaved], [/^#\/investor\/verifikasi$/, iVerif],
-  [/^#\/admin$/, aHome], [/^#\/admin\/antrean$/, aQueue], [/^#\/admin\/v\/(.+)$/, aVerify], [/^#\/admin\/peta$/, aMap], [/^#\/admin\/kesiapan$/, aLevels], [/^#\/admin\/ekstraksi$/, aExtract], [/^#\/admin\/minat$/, aMinat], [/^#\/admin\/investor$/, aKyc], [/^#\/admin\/investor\/(\d+)$/, aKycDetail], [/^#\/admin\/keamanan$/, aSecurity],
+  [/^#\/admin$/, aHome], [/^#\/admin\/antrean$/, aQueue], [/^#\/admin\/v\/(.+)$/, aVerify], [/^#\/admin\/peta$/, aMap], [/^#\/admin\/kesiapan$/, aLevels], [/^#\/admin\/ekstraksi$/, aExtract], [/^#\/admin\/banner$/, aBanner], [/^#\/admin\/minat$/, aMinat], [/^#\/admin\/investor$/, aKyc], [/^#\/admin\/investor\/(\d+)$/, aKycDetail], [/^#\/admin\/keamanan$/, aSecurity],
 ];
 const LIVE = /^#\/(pendata(\/data.*|\/notif)?|investor(\/daftar|\/disimpan|\/p\/.+|\/terkirim\/.+)?|admin.*)$/;
 let lastRoute = null;
@@ -2343,6 +2383,7 @@ function mount(route) {
   pwMeters();
   $$('[data-kf]').forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { S.kf.data[el.dataset.kf] = el.value; if (['idNomor', 'tglLahir'].includes(el.dataset.kf)) { const d = S.kf.data; const h = $('#nik-hint'); if (h && d.idJenis === 'KTP') { const ok = d.idNomor.replace(/\D/g, '').length === 16; const p = ok ? nikProblem(d.idNomor, d.tglLahir) : null; h.innerHTML = p ? `<div class="card coral small">${p}. Periksa lagi NIK atau tanggal lahir.</div>` : ok && d.tglLahir ? `<div class="cenra-tip"><span class="avatar"><img src="${CENRA_IMG.senang}" alt=""></span><div><b>Cenra</b><p>NIK cocok dengan tanggal lahir.</p></div></div>` : ''; } } }));
   $$('[data-kdoc]').forEach((el) => el.addEventListener('change', (e) => { kycAddDoc(el.dataset.kdoc, e.target.files[0]); }));
+  $$('[data-banner-file]').forEach((el) => el.addEventListener('change', (e) => { bannerUpload(el.dataset.bannerFile, e.target.files[0]); e.target.value = ''; }));
   $$('[data-kchk]').forEach((el) => el.addEventListener('change', () => { S.kf[el.dataset.kchk] = el.checked; }));
   const pi = $('#photo-in'); if (pi) pi.onchange = (e) => { addPhoto(e.target.files[0]); e.target.value = ''; };
   const di = $('#doc-in'); if (di) di.onchange = (e) => { addDoc(e.target.files[0]); e.target.value = ''; };
@@ -2466,6 +2507,7 @@ document.addEventListener('click', async (e) => {
     case 'lahan': D.data.lahan = v; persistDraft(); rerender(); break;
     case 'musy': D.data.musyawarah = v; persistDraft(); rerender(); break;
     case 'lang': D.lang = v; rerender(); break;
+    case 'banner-del': bannerDelete(id); break;
     case 'opendoc': { const f = (verifyPhotos[id + ':docs'] || [])[+el.dataset.i]; if (f) openDoc(f.url); break; }
     case 'rmdoc': D.docs.splice(+el.dataset.i, 1); rerender(); break;
     case 'rmphoto': { const i = +el.dataset.i; D.photos.splice(i, 1); if (D.data.fotoMeta) D.data.fotoMeta.splice(i, 1); D.data.lokasiFoto = D.data.fotoMeta?.at(-1)?.alamat || ''; persistDraft(); rerender(); break; }

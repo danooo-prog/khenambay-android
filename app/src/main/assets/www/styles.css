@@ -353,3 +353,18 @@ body.has-action.no-nav .cenra-fab { bottom: calc(88px + var(--safe-b)); }
 @media (max-width: 520px) { .mapseg button { padding: 0 9px; font-size: 12.5px; } }
 @keyframes ring { 0% { transform: scale(.7); opacity: .8; } 100% { transform: scale(1.5); opacity: 0; } }
 .pc-ill svg{width:140px;height:auto} .role.pc-only{opacity:.8}
+
+/* Foto banner kawasan */
+.photo-hero.has-photo { background-color: #2A3410; }
+.opp .opp-thumb { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: none; background: #2A3410; }
+.bn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.bn-card { display: grid; gap: 10px; padding: 12px; align-content: start; }
+.bn-img { aspect-ratio: 16 / 7; border-radius: 14px; display: grid; place-items: center; color: #F6F4F1; }
+.bn-card.big .bn-img { aspect-ratio: 16 / 6; }
+.bn-img .small { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 99px; background: rgba(15,20,8,.45); }
+.bn-img svg { width: 16px; height: 16px; }
+.bn-txt { display: grid; gap: 2px; min-width: 0; }
+.bn-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bn-pick { cursor: pointer; position: relative; }
+.bn-pick:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.bn-pick svg { width: 16px; height: 16px; }
