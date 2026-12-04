@@ -476,6 +476,8 @@
         docs.push({ name: str(f.name, 80) || 'dokumen', type: mime, size: raw.length, url: `data:${mime};base64,${m[2]}` });
       }
       if (!pid || !data || typeof data !== 'object' || !str(data.nama).trim()) { results.push({ id: pid, error: 'Data tidak lengkap' }); continue; }
+      data.tambahan = (Array.isArray(data.tambahan) ? data.tambahan : []).slice(0, 10)
+        .map((x) => ({ k: str(x && x.k).slice(0, 40).trim(), v: str(x && x.v).slice(0, 200).trim() })).filter((x) => x.k && x.v);
       const r = DB.potensi.find((x) => x.id === pid), t = now();
       if (!r) {
         data.pendata = u.nama;

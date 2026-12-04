@@ -1235,8 +1235,12 @@ function newDraft(edit) {
   }
   const saved = LS.get('draft', null);
   if (saved && !saved.editing) return saved;
-  return { id: uid(), step: 1, data: { nama: '', sektor: '', distrik: S.settings.distrik, kampung: '', lat: null, lon: null, akurasi: null, luas: null, satuan: 'ha', produksi: '', lahan: '', adat: '', musyawarah: '', infra: [], nilai: null, kontak: '', catatan: '', pendata: me()?.nama || S.settings.nama, setuju: false }, photos: [], story: '', lang: 'id' };
+  return { id: uid(), step: 1, data: { nama: '', sektor: '', distrik: S.settings.distrik, kampung: '', lat: null, lon: null, akurasi: null, luas: null, satuan: 'ha', produksi: '', lahan: '', adat: '', musyawarah: '', infra: [], nilai: null, kontak: '', catatan: '', tambahan: [], pendata: me()?.nama || S.settings.nama, setuju: false }, photos: [], story: '', lang: 'id' };
 }
+/** Kolom tambahan buatan pendata: [{k: nama kolom, v: isi}], maks. 10. */
+const TB_MAX = 10;
+const tbList = (d) => (Array.isArray(d && d.tambahan) ? d.tambahan : []).filter((x) => x && String(x.k || '').trim() && String(x.v || '').trim());
+const tbKV = (d) => tbList(d).map((x) => [String(x.k).trim(), String(x.v).trim()]);
 function persistDraft() { if (D && !D.editing) LS.set('draft', { ...D, photos: [], docs: [] }); }
 function completeness(d, photos) {
   const req = [d.lat != null, !!d.sektor, !!d.nama, !!d.luas, !!d.lahan, (d.infra || []).length > 0, photos.length > 0, !!d.kontak, !!d.setuju];
@@ -1306,6 +1310,19 @@ function step2() {
     <div class="label">Infrastruktur pendukung</div>
     <div class="chips">${INFRA.map((x) => `<button type="button" class="chip" aria-pressed="${(d.infra || []).includes(x)}" data-act="infra" data-v="${x}">${x}</button>`).join('')}</div>
     <label class="field">Catatan<textarea data-f="catatan" placeholder="Gambaran singkat potensi">${esc(d.catatan)}</textarea></label>
+    ${tbEditor(d)}
+  </div>`;
+}
+function tbEditor(d) {
+  const tb = Array.isArray(d.tambahan) ? d.tambahan : [];
+  return `<div class="stack-s tb-box">
+    <div class="label">Informasi tambahan (opsional)</div>
+    <p class="xs muted" style="margin-top:-4px">Tambahkan kolom sendiri untuk hal yang belum ada isiannya, misalnya jumlah petani atau jarak ke pelabuhan.</p>
+    ${tb.map((x, i) => `<div class="tb-row">
+      <label class="field">Nama kolom<input data-tb="${i}" data-tk="k" value="${esc(x.k || '')}" maxlength="40" placeholder="mis. Jumlah petani"></label>
+      <label class="field">Isi<input data-tb="${i}" data-tk="v" value="${esc(x.v || '')}" maxlength="200" placeholder="mis. 120 KK"></label>
+      <button type="button" class="icon-btn tb-del" data-act="tb-del" data-i="${i}" aria-label="Hapus kolom ${i + 1}">${ic('close')}</button></div>`).join('')}
+    ${tb.length < TB_MAX ? `<button type="button" class="btn ghost block" data-act="tb-add">+ Tambah kolom</button>` : `<p class="xs muted">Maksimal ${TB_MAX} kolom tambahan.</p>`}
   </div>`;
 }
 function step3() {
@@ -1364,6 +1381,7 @@ function stepValid(st) {
   if (st === 1 && d.lat == null) return 'Kunci lokasi GPS dulu (atau pakai titik contoh untuk mencoba).';
   if (st === 2 && !d.sektor) return 'Pilih sektor dulu.';
   if (st === 2 && !d.nama.trim()) return 'Isi nama potensi, atau ceritakan lalu ketuk "Isi otomatis".';
+  if (st === 2 && (d.tambahan || []).some((x) => !String(x.k || '').trim() !== !String(x.v || '').trim())) return 'Lengkapi nama kolom dan isinya di Informasi tambahan, atau hapus kolom itu.';
   if (st === 3 && !d.lahan) return 'Pilih status lahan.';
   if (st === 4 && !D.photos.length) return 'Tambahkan minimal satu foto lapangan.';
   return null;
@@ -1435,7 +1453,7 @@ async function addPhoto(file) {
 async function submitForm() {
   const err = [1, 2, 3, 4].map(stepValid).find(Boolean);
   if (err) return toast(err, 'warn');
-  const d = D.data; d.distrik = d.distrik || nearestDistrik(d.lat, d.lon).nama; d.ringkasan = ringkas(d, 'id'); d.ringkasanEn = ringkas(d, 'en');
+  const d = D.data; d.tambahan = tbList(d).map((x) => ({ k: String(x.k).trim().slice(0, 40), v: String(x.v).trim().slice(0, 200) })); d.distrik = d.distrik || nearestDistrik(d.lat, d.lon).nama; d.ringkasan = ringkas(d, 'id'); d.ringkasanEn = ringkas(d, 'en');
   const rec = { id: D.id, data: d, photos: D.photos, docs: D.docs || [], state: 'antre', updatedAt: Date.now(), version: D.baseVersion ?? null, server: null };
   await idb.put('mine', rec);
   await idb.put('outbox', { id: D.id, kind: 'potensi', data: d, photos: D.photos, docs: D.docs || [], baseVersion: D.baseVersion ?? null, t: Date.now() });
@@ -1482,6 +1500,7 @@ function pDetail(id) {
         <span class="grow" style="font-weight:${done || i === now ? 700 : 500};color:${done || i === now ? 'var(--ink)' : 'var(--muted)'}">${t}</span>${i === now && i === 1 ? `<span class="xs mono" style="color:var(--amberD)">${S.online ? 'mengirim…' : 'menunggu sinyal'}</span>` : ''}</div>`).join('')}
       ${it.status === 'Terbit' ? `<div class="row"><span class="small muted">Tingkat kesiapan</span><span class="grow">${meter(it.level)}</span><b class="small">Level ${it.level}</b></div>` : ''}</div>
     <div class="card stack-s small"><div class="label">Ringkasan</div><p>${esc(d.ringkasan || ringkas(d))}</p>
+      ${tbList(d).length ? `<div class="kv tb-kv">${tbKV(d).map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
       ${m?.photos?.length ? `<div class="photos">${m.photos.map((p) => `<div class="photo"><img src="${p}" alt=""></div>`).join('')}</div>` : ''}${fotoLokasi(m?.data || {}, true)}</div>
   </div>`;
 }
@@ -1638,6 +1657,7 @@ function iDetail(id) {
     <div class="mapbox">${baseMapSVG(W, H, `<circle cx="${x}" cy="${y}" r="10" fill="${sec(d.sektor).hex}" stroke="#fff" stroke-width="3"/>`, { labels: false })}</div>
     ${fotoLokasi(d, true)}
     ${d.catatan ? `<div class="card stack-s"><div class="label">${t('Keterangan', 'Details')}</div><p class="small">${esc(d.catatan)}</p></div>` : ''}
+    ${tbList(d).length ? `<div class="card stack-s"><div class="label">${t('Informasi tambahan', 'Additional details')}</div><div class="kv tb-kv">${tbKV(d).map(([k, v]) => `<div><small>${esc(k)}</small><b class="small">${esc(v)}</b></div>`).join('')}</div></div>` : ''}
     <p class="xs muted">${d.sumber ? `${t('Sumber data publik', 'Public data source')}: ${esc(d.sumber)}. ` : ''}${t('Diperbarui', 'Updated')} ${dateID(p.updatedAt)}. ${t('Level kesiapan adalah contoh penilaian di prototipe; nilai investasi diisi setelah ada kajian.', 'Readiness level is a prototype assessment; investment value is added once a study exists.')}</p>
     </div><aside class="det-side">
     <div class="card stack-s" style="background:${fin ? 'var(--greenS)' : 'var(--amberS)'};border:0"><div class="row between"><b class="small" style="color:${fin ? 'var(--green)' : 'var(--amberD)'}">${t('Tingkat kesiapan investasi', 'Investment readiness')}</b><b class="small">Level ${p.level} ${t('dari', 'of')} 5</b></div>
@@ -1814,7 +1834,7 @@ function aVerify(id) {
   const near = d.lat != null ? findDuplicates(d, id).slice(0, 3).map((n) => { const [a, b] = proj(n.p.data.lat, n.p.data.lon, W, H); return `<circle cx="${a}" cy="${b}" r="7" fill="#F2B33D" stroke="#fff" stroke-width="2"/>`; }).join('') : '';
   const fields = [['Sektor', d.sektor], ['Luas / produksi', `${d.luas ? fmtNum(d.luas) + ' ' + d.satuan : '—'}${d.produksi ? ' · ' + d.produksi : ''}`], ['Koordinat', d.lat != null ? `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)} (±${d.akurasi ?? '?'} m)` : '—'],
     ['Status lahan', d.lahan + (d.adat ? ' · ' + d.adat : '')], ['Musyawarah', d.musyawarah || (d.lahan === 'Tanah adat' ? 'Belum dicatat' : 'Tidak perlu')], ['Infrastruktur', (d.infra || []).join(', ') || '—'],
-    ['Estimasi nilai', rp(d.nilai)], ['Narahubung', d.kontak || '—'], ['IRR / balik modal', d.irr ? `${fmtNum(d.irr)}% · ${d.payback} tahun` : '—']];
+    ['Estimasi nilai', rp(d.nilai)], ['Narahubung', d.kontak || '—'], ['IRR / balik modal', d.irr ? `${fmtNum(d.irr)}% · ${d.payback} tahun` : '—'], ...tbKV(d)];
   return `<a href="#/admin/antrean" class="small" style="font-weight:700;text-decoration:none">${ic('back', 'style="width:16px;height:16px;vertical-align:-3px"')} Antrean verifikasi</a>` +
     aTop(esc(d.nama), `${esc(d.distrik)} · ${esc(d.kampung || '')} · dikirim ${esc(d.pendata || '—')}, ${dateID(p.createdAt)}`, statusBadge(p.status) + (p.status === 'Terbit' ? ` <span class="badge b-t">Level ${p.level}</span>` : '')) + `
     <div class="two">
@@ -2398,6 +2418,10 @@ function mount(route) {
       if (k === 'setuju') rerender();
     });
   });
+  $$('[data-tb]').forEach((el) => el.addEventListener('input', () => {
+    if (!D) return; const row = (D.data.tambahan || [])[+el.dataset.tb]; if (!row) return;
+    row[el.dataset.tk] = el.value; persistDraft();
+  }));
   const story = $('#story'); if (story) story.addEventListener('input', () => { D.story = story.value; persistDraft(); });
   $$('[data-set]').forEach((el) => el.addEventListener('change', () => { S.settings[el.dataset.set] = el.type === 'checkbox' ? el.checked : el.value.trim() || S.settings[el.dataset.set]; LS.set('settings', S.settings); toast('Pengaturan disimpan', 'ok', 1600); if (el.dataset.set !== 'suara') rerender(); }));
   const fq = $('[data-act="fq"]'); if (fq) fq.addEventListener('input', () => { S.f.q = fq.value; clearTimeout(fq._t); fq._t = setTimeout(() => { const pos = fq.selectionStart; rerender(); const n = $('[data-act="fq"]'); n.focus(); n.setSelectionRange(pos, pos); }, 250); });
@@ -2533,6 +2557,14 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'submit': submitForm(); break;
+    case 'tb-add': {
+      if (!D) break; D.data.tambahan = Array.isArray(D.data.tambahan) ? D.data.tambahan : [];
+      if (D.data.tambahan.length >= TB_MAX) break;
+      D.data.tambahan.push({ k: '', v: '' }); persistDraft(); rerender();
+      const last = $$('[data-tb][data-tk="k"]').pop(); if (last) last.focus();
+      break;
+    }
+    case 'tb-del': { if (!D) break; (D.data.tambahan || []).splice(+el.dataset.i, 1); persistDraft(); rerender(); break; }
     case 'conflict-mine': { const m = await idb.get('mine', id); await idb.put('outbox', { id, kind: 'potensi', data: m.data, photos: m.photos, docs: m.docs || [], force: true, t: Date.now() }); m.state = 'antre'; m.conflict = null; await idb.put('mine', m); await loadLocal(); sync(true); rerender(); break; }
     case 'conflict-server': { const m = await idb.get('mine', id); if (m.conflict) { m.data = m.conflict.data; m.version = m.conflict.version; m.server = { status: m.conflict.status, level: m.conflict.level, catatan: m.conflict.catatan }; } m.state = 'terkirim'; m.conflict = null; await idb.put('mine', m); await loadLocal(); rerender(); break; }
     case 'sync-now': sync(true); break;
